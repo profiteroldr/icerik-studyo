@@ -5,7 +5,7 @@ import { api, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
 import type { Asset, Business } from "./types";
-import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES } from "@/lib/content";
+import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 
 type FullBusiness = Business & { assets: Asset[] };
 
@@ -20,6 +20,9 @@ export default function GenerateView() {
   const [logoMode, setLogoMode] = useState("overlay");
   const [contactMode, setContactMode] = useState("none");
   const [logoId, setLogoId] = useState<number | null>(null);
+  const [textMode, setTextMode] = useState("system");
+  const [textPos, setTextPos] = useState("ust");
+  const [autoApprove, setAutoApprove] = useState(false);
   const [jobId, setJobId] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
@@ -31,6 +34,9 @@ export default function GenerateView() {
         setBusinesses(list);
         const saved = Number(storageGet("iu.business"));
         const pick = list.find((b) => b.id === saved) ?? list[0];
+        if (storageGet("iu.autoApprove") === "1") setAutoApprove(true);
+        const tm = storageGet("iu.textMode");
+        if (tm) setTextMode(tm);
         if (pick) setBid(pick.id);
       })
       .catch((e) => setErr(e.message));
@@ -60,6 +66,8 @@ export default function GenerateView() {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 8 ? s : [...s, id]));
   }
 
+  const setAssets = useCallback((assets: Asset[]) => setBiz((b) => (b ? { ...b, assets } : b)), []);
+
   function onUploaded(created: Asset[]) {
     setBiz((b) => (b ? { ...b, assets: [...created, ...b.assets] } : b));
     setSelected((s) => [...s, ...created.map((a) => a.id)].slice(-8));
@@ -80,6 +88,9 @@ export default function GenerateView() {
           contact_mode: contactMode,
           logo_asset_id: logoId,
           asset_ids: selected,
+          text_mode: textMode,
+          text_position: textPos,
+          auto_approve: autoApprove,
         },
       });
       setJobId(r.id);
@@ -136,9 +147,9 @@ export default function GenerateView() {
             <>
               <div className="card">
                 <h2>Ürün görselleri</h2>
-                <AssetPicker businessId={biz.id} kind="product" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} />
+                <AssetPicker businessId={biz.id} kind="product" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
                 <h2 style={{ marginTop: 20 }}>Model görselleri</h2>
-                <AssetPicker businessId={biz.id} kind="model" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} />
+                <AssetPicker businessId={biz.id} kind="model" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
                 <div className="muted small" style={{ marginTop: 10 }}>{selected.length} görsel seçili (en fazla 8)</div>
               </div>
 
@@ -158,6 +169,30 @@ export default function GenerateView() {
                       <button key={a.id} className={aspect === a.id ? "on" : ""} onClick={() => setAspect(a.id)}>{a.label}</button>
                     ))}
                   </div>
+                </div>
+                <div className="grid2">
+                  <label className="field">
+                    <span>Görsel üstü metin</span>
+                    <select
+                      value={textMode}
+                      onChange={(e) => {
+                        setTextMode(e.target.value);
+                        storageSet("iu.textMode", e.target.value);
+                      }}
+                    >
+                      {TEXT_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                    </select>
+                  </label>
+                  {textMode === "system" ? (
+                    <div className="field">
+                      <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>Metin konumu</span>
+                      <div className="seg">
+                        {TEXT_POSITIONS.map((p) => (
+                          <button key={p.id} className={textPos === p.id ? "on" : ""} onClick={() => setTextPos(p.id)}>{p.label}</button>
+                        ))}
+                      </div>
+                    </div>
+                  ) : <div />}
                 </div>
                 <div className="grid2">
                   <label className="field">
@@ -199,8 +234,19 @@ export default function GenerateView() {
                   />
                 </label>
                 {err && <div className="msg err">{err}</div>}
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={autoApprove}
+                    onChange={(e) => {
+                      setAutoApprove(e.target.checked);
+                      storageSet("iu.autoApprove", e.target.checked ? "1" : "0");
+                    }}
+                  />
+                  Planı görmeden doğrudan görseli üret
+                </label>
                 <button className="btn primary big" onClick={generate} disabled={busy || !biz}>
-                  {busy ? "Başlatılıyor…" : "İçerik Üret"}
+                  {busy ? "Başlatılıyor…" : autoApprove ? "İçerik Üret" : "Plan Oluştur"}
                 </button>
               </div>
             </>
@@ -213,7 +259,7 @@ export default function GenerateView() {
             <JobResult jobId={jobId} onJobChange={setJobId} onRetry={generate} />
           ) : (
             <div className="placeholder" style={{ aspectRatio: ASPECTS.find((a) => a.id === aspect)?.id.replace(":", "/") }}>
-              Üretilen içerik burada görünecek.
+              {autoApprove ? "Üretilen içerik burada görünecek." : "Önce plan (metinler) gelir; onaylayınca görsel üretilir."}
             </div>
           )}
         </div>

@@ -52,7 +52,7 @@ export default function ArchiveView() {
         <h1 style={{ margin: 0 }}>Arşiv</h1>
         {stats && (
           <div className="muted small">
-            Bu ay: {stats.month.n} içerik · {money(stats.month.cost)} &nbsp;|&nbsp; Toplam: {stats.total.n} içerik · {money(stats.total.cost)}
+            Bu ay: {stats.month.n} içerik · {money(stats.month.cost)} &nbsp;|&nbsp; Toplam: {stats.total.n} içerik · {money(stats.total.cost)} (görsel analizleri dahil)
           </div>
         )}
       </div>
@@ -73,16 +73,16 @@ export default function ArchiveView() {
           {items.map((j) => (
             <div key={j.id} className="tile" onClick={() => setOpen(j.id)}>
               <div className="img">
-                {j.output_file ? <img src={fileUrl(j.output_file)} alt="" loading="lazy" /> : j.status === "failed" ? "Başarısız" : "Üretiliyor…"}
+                {j.output_file ? <img src={fileUrl(j.output_file)} alt="" loading="lazy" /> : j.status === "failed" ? "Başarısız" : j.status === "awaiting" ? "Plan onay bekliyor" : "Üretiliyor…"}
               </div>
               <div className="meta">
                 <div className="row between">
                   <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>{j.business_name}</strong>
-                  <span className={`badge ${j.status}`}>{j.status === "done" ? j.aspect : j.status === "failed" ? "Hata" : "Sürüyor"}</span>
+                  <span className={`badge ${j.status}`}>{j.status === "done" ? (j.rating === 1 ? "👍 " : j.rating === -1 ? "👎 " : "") + j.aspect : j.status === "failed" ? "Hata" : j.status === "awaiting" ? "Onay bekliyor" : "Sürüyor"}</span>
                 </div>
                 <div className="muted">
                   {contentTypeLabel(j.content_type)}
-                  {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : ""} · {fmtDate(j.created_at)}
+                  {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : j.kind === "retext" ? " · metin" : ""} · {fmtDate(j.created_at)}
                 </div>
               </div>
             </div>

@@ -39,3 +39,13 @@ export function getPrompts() {
   for (const t of CONTENT_TYPES) types[t.id] = getSetting(`prompt.type.${t.id}`) ?? DEFAULT_TYPE_PROMPTS[t.id];
   return { system: getSetting("prompt.system") ?? DEFAULT_SYSTEM_PROMPT, types };
 }
+
+export type GenSettings = { reasoning: "low" | "default"; sendImages: boolean; imageSize: "1K" | "2K" };
+
+export function getGenSettings(): GenSettings {
+  return {
+    reasoning: getSetting("gen.reasoning") === "default" ? "default" : "low",
+    sendImages: getSetting("gen.sendImages") === "1",
+    imageSize: getSetting("gen.imageSize") === "2K" ? "2K" : "1K",
+  };
+}

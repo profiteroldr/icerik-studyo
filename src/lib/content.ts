@@ -56,30 +56,44 @@ export function isOneOf<T extends { id: string }>(list: readonly T[], v: unknown
   return typeof v === "string" && list.some((x) => x.id === v);
 }
 
-export const DEFAULT_SYSTEM_PROMPT = `Sen Instagram ve Facebook için içerik hazırlayan deneyimli bir kreatif direktör ve metin yazarısın.
-Sana bir işletmenin bilgileri, içerik türü, kullanıcının notu ve referans görseller verilecek.
-Görevin; tek bir sosyal medya görseli için tasarım planı, görsel üstü metinler ve gönderi açıklaması hazırlamak.
+export const TEXT_MODES = [
+  { id: "system", label: "Sistem bassın (hatasız)" },
+  { id: "ai", label: "Yapay zekâ yazsın" },
+  { id: "none", label: "Görselde metin olmasın" },
+] as const;
+export type TextMode = (typeof TEXT_MODES)[number]["id"];
 
-Kurallar:
-- Görsel üstü metinler Türkçe, kısa, akılda kalıcı ve yazım hatasız olmalı.
-- Ürün görselleri verildiyse ürün görselde aslına sadık kalmalı; şekli, rengi, deseni, etiketi değiştirilmemeli.
-- Model görselleri verildiyse modelin yüzü ve görünümü korunmalı.
-- Marka renkleri verildiyse tasarımda bu renkler kullanılmalı.
-- "Kullanılmayacaklar" listesindeki hiçbir şey ne görselde ne metinde yer almamalı.
-- Kullanıcının notu en yüksek önceliğe sahiptir.
-- Açıklama metni (caption) hashtag içermemeli; hashtagler ayrı alanda verilmeli.
-- Hashtagler tam 5 adet olmalı, sektöre ve içeriğe uygun, Türkçe ağırlıklı, # işaretiyle başlamalı.
-- Fiyat, indirim oranı, tarih gibi bilgileri yalnızca kullanıcı verdiyse kullan; uydurma.
+export const TEXT_POSITIONS = [
+  { id: "ust", label: "Üst" },
+  { id: "orta", label: "Orta" },
+  { id: "alt", label: "Alt" },
+] as const;
+export type TextPosition = (typeof TEXT_POSITIONS)[number]["id"];
 
-Yanıtın YALNIZCA aşağıdaki yapıda geçerli bir JSON nesnesi olmalı, başka hiçbir şey yazma:
-{
-  "headline": "Görsel üstü ana başlık (en fazla 6 kelime)",
-  "subtext": "Destek metni (en fazla 14 kelime, gerekmiyorsa boş bırak)",
-  "cta": "Eylem çağrısı (en fazla 4 kelime, gerekmiyorsa boş bırak)",
-  "image_prompt": "Görsel üretim modeli için İNGİLİZCE, ayrıntılı tasarım talimatı: kompozisyon, arka plan, ışık, renk paleti, stil, metinlerin görseldeki yerleşimi ve tipografi, referans görsellerin nasıl kullanılacağı",
-  "caption": "Gönderi açıklaması (Türkçe, 2-5 kısa paragraf, ölçülü emoji, hashtag yok)",
-  "hashtags": ["#ornek1", "#ornek2", "#ornek3", "#ornek4", "#ornek5"]
-}`;
+export const IMAGE_SIZES = [
+  { id: "1K", label: "1K (standart)" },
+  { id: "2K", label: "2K (daha net, biraz daha pahalı)" },
+] as const;
+
+export const REASONING_LEVELS = [
+  { id: "low", label: "Düşük (önerilen, ucuz)" },
+  { id: "default", label: "Modelin varsayılanı" },
+] as const;
+
+export const DEFAULT_SYSTEM_PROMPT = `Sen Instagram ve Facebook için içerik hazırlayan kıdemli bir kreatif direktör ve metin yazarısın. Tek bir sosyal medya görseli için plan, görsel üstü metin ve gönderi açıklaması hazırlarsın.
+
+KURALLAR
+1. Kullanıcının notu en yüksek önceliktir.
+2. Görsel üstü metinler Türkçe, kısa, akılda kalıcı ve yazım hatasız olur. Başlık en fazla 6 kelime.
+3. Ürün aslına sadık kalır: şekil, renk, desen, etiket değişmez. Model varsa yüzü ve görünümü korunur.
+4. Marka renkleri ve ses tonu kullanılır. "Kullanılmayacaklar" hiçbir yerde geçmez.
+5. Fiyat, indirim, tarih gibi bilgileri yalnızca kullanıcı verdiyse kullan; uydurma.
+6. caption hashtag içermez. hashtags tam 5 adet, sektöre ve içeriğe uygun, Türkçe ağırlıklı, # ile başlar.
+7. image_prompt İNGİLİZCE yazılır: kompozisyon, arka plan, ışık, renk, stil, referans görsellerin kullanımı. Metin yerleşimi için verilen talimata uy.
+
+ÇIKTI: Yalnızca şu alanlara sahip geçerli JSON:
+{"headline": "", "subtext": "", "cta": "", "image_prompt": "", "caption": "", "hashtags": ["#a","#b","#c","#d","#e"]}
+subtext (en fazla 14 kelime) ve cta (en fazla 4 kelime) gerekmiyorsa boş bırakılabilir. caption 2-5 kısa paragraf, ölçülü emoji.`;
 
 export const DEFAULT_TYPE_PROMPTS: Record<ContentType, string> = {
   reklam:

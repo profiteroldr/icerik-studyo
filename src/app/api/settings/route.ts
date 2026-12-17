@@ -1,11 +1,14 @@
 import { HttpError, json, route } from "@/lib/http";
-import { getModelSettings, getPrompts, setSetting } from "@/lib/settings";
+import { getGenSettings, getModelSettings, getPrompts, setSetting } from "@/lib/settings";
+import { FONT_SETS } from "@/lib/fonts";
 import { CONTENT_TYPES, DEFAULT_SYSTEM_PROMPT, DEFAULT_TYPE_PROMPTS } from "@/lib/content";
 import { getDb } from "@/lib/db";
 
 export const GET = route(async () => {
   return json({
     models: getModelSettings(),
+    gen: getGenSettings(),
+    fonts: FONT_SETS.map((f) => ({ id: f.id, label: f.label, head: f.head.file, body: f.body.file })),
     prompts: getPrompts(),
     defaults: { system: DEFAULT_SYSTEM_PROMPT, types: DEFAULT_TYPE_PROMPTS },
   });
@@ -25,6 +28,12 @@ export const PUT = route(async (req) => {
     setSetting("model.text.id", String(m.textModel ?? "").trim() || null);
     setSetting("model.image.provider", check(m.imageProviderId));
     setSetting("model.image.id", String(m.imageModel ?? "").trim() || null);
+  }
+  if (b.gen) {
+    const g = b.gen;
+    if ("reasoning" in g) setSetting("gen.reasoning", g.reasoning === "default" ? "default" : "low");
+    if ("sendImages" in g) setSetting("gen.sendImages", g.sendImages ? "1" : "0");
+    if ("imageSize" in g) setSetting("gen.imageSize", g.imageSize === "2K" ? "2K" : "1K");
   }
   if (b.prompts) {
     const p = b.prompts;

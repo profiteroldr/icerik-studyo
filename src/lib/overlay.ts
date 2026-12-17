@@ -1,34 +1,67 @@
 import sharp, { type OverlayOptions } from "sharp";
 import { aspectInfo, LogoPosition } from "./content";
+import { fontPath, fontSet } from "./fonts";
 
 function esc(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 function hexToRgb(hex: string) {
-  const m = hex.replace("#", "").match(/^([0-9a-f]{6})$/i);
+  const m = (hex || "").replace("#", "").match(/^([0-9a-f]{6})$/i);
   if (!m) return null;
   const n = parseInt(m[1], 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
-function textColorFor(hex: string) {
+function luminance(hex: string) {
   const c = hexToRgb(hex);
-  if (!c) return "#ffffff";
-  const lum = (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
-  return lum > 0.6 ? "#111111" : "#ffffff";
+  if (!c) return 0;
+  return (0.299 * c.r + 0.587 * c.g + 0.114 * c.b) / 255;
+}
+
+function textColorFor(hex: string) {
+  return luminance(hex) > 0.6 ? "#111111" : "#ffffff";
 }
 
 export function contactItems(b: { phone: string; instagram: string; website: string; email: string }): string[] {
   const items: string[] = [];
   if (b.phone.trim()) items.push(b.phone.trim());
-  if (b.instagram.trim()) items.push("@" + b.instagram.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, ""));
+  if (b.instagram.trim())
+    items.push("@" + b.instagram.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/$/, ""));
   if (b.website.trim()) items.push(b.website.trim().replace(/^https?:\/\//, "").replace(/\/$/, ""));
   else if (b.email.trim()) items.push(b.email.trim());
   return items;
 }
 
-/** Fit the AI image to exact pixel size and optionally stamp logo / contact bar. */
+/** Render a line/paragraph of text that fits inside width x height (auto font size). */
+async function renderText(text: string, family: string, file: string, color: string, width: number, height: number) {
+  const r = await sharp({
+    text: {
+      text: `<span foreground="${color}">${esc(text)}</span>`,
+      font: family,
+      fontfile: fontPath(file),
+      width: Math.max(10, Math.round(width)),
+      height: Math.max(10, Math.round(height)),
+      align: "centre",
+      rgba: true,
+      wrap: "word",
+    },
+  })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  return { data: r.data, w: r.info.width, h: r.info.height };
+}
+
+export type OverlayText = {
+  headline: string;
+  subtext: string;
+  cta: string;
+  position: string; // ust | orta | alt
+  fontId: string;
+  accent?: string;
+};
+
+/** Fit the AI image to exact pixel size and optionally stamp text, logo and contact bar. */
 export async function composeFinal(opts: {
   raw: Buffer;
   aspect: string;
@@ -36,44 +69,119 @@ export async function composeFinal(opts: {
   logoPosition?: LogoPosition;
   contact?: string[];
   barColor?: string;
+  fontId?: string;
+  text?: OverlayText | null;
 }): Promise<Buffer> {
   const { w, h } = aspectInfo(opts.aspect);
   const base = await sharp(opts.raw).resize(w, h, { fit: "cover", position: "centre" }).png().toBuffer();
   const layers: OverlayOptions[] = [];
+  const fonts = fontSet(opts.text?.fontId ?? opts.fontId);
 
+  // ---- contact bar ----
   let barH = 0;
   if (opts.contact && opts.contact.length) {
     barH = Math.round(h * 0.058);
     const color = hexToRgb(opts.barColor ?? "") ? opts.barColor! : "#111111";
-    const txtColor = textColorFor(color);
-    const text = opts.contact.join("   •   ");
-    let fontSize = Math.round(barH * 0.38);
-    const est = text.length * fontSize * 0.56;
-    if (est > w * 0.92) fontSize = Math.floor((w * 0.92) / (text.length * 0.56));
-    const svg = `<svg width="${w}" height="${barH}" xmlns="http://www.w3.org/2000/svg">
-      <rect width="100%" height="100%" fill="${color}" fill-opacity="0.94"/>
-      <text x="50%" y="50%" dominant-baseline="central" text-anchor="middle"
-        font-family="DejaVu Sans, Noto Sans, Liberation Sans, Arial, sans-serif" font-weight="600"
-        font-size="${fontSize}" fill="${txtColor}">${esc(text)}</text>
-    </svg>`;
+    const t = await renderText(opts.contact.join("   •   "), fonts.body.family, fonts.body.file, textColorFor(color), w * 0.92, barH * 0.42);
+    const svg = `<svg width="${w}" height="${barH}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" fill="${color}" fill-opacity="0.94"/></svg>`;
     layers.push({ input: Buffer.from(svg), top: h - barH, left: 0 });
+    layers.push({ input: t.data, top: h - barH + Math.round((barH - t.h) / 2), left: Math.round((w - t.w) / 2) });
   }
 
+  // ---- logo ----
+  const margin = Math.round(w * 0.045);
+  let logoBox: { top: number; left: number; w: number; h: number } | null = null;
+  const pos = opts.logoPosition ?? "sag-ust";
   if (opts.logo) {
-    const margin = Math.round(w * 0.045);
     const logo = await sharp(opts.logo)
-      .resize({ width: Math.round(w * 0.22), height: Math.round(h * 0.09), fit: "inside", withoutEnlargement: false })
+      .resize({ width: Math.round(w * 0.22), height: Math.round(h * 0.09), fit: "inside" })
       .png()
       .toBuffer({ resolveWithObject: true });
     const lw = logo.info.width;
     const lh = logo.info.height;
-    const pos = opts.logoPosition ?? "sag-ust";
     let left = margin;
     let top = margin;
     if (pos === "sag-ust" || pos === "sag-alt") left = w - lw - margin;
     if (pos === "orta-ust") left = Math.round((w - lw) / 2);
     if (pos === "sol-alt" || pos === "sag-alt") top = h - barH - lh - margin;
-    layers.push({ input: logo.data, top, left });
+    logoBox = { top, left, w: lw, h: lh };
+  }
+
+  // ---- text block ----
+  const t = opts.text;
+  if (t && (t.headline || t.subtext || t.cta)) {
+    const zoneW = w * 0.86;
+    const gap = Math.round(h * 0.018);
+    const logoTop = !!logoBox && logoBox.top < h / 2;
+    const logoBottom = !!logoBox && !logoTop;
+
+    // decide text colour from the area the text will sit on
+    const probeTop = t.position === "ust" ? 0 : t.position === "alt" ? Math.round(h * 0.6) : Math.round(h * 0.33);
+    const probeH = Math.round(h * 0.34);
+    const st = await sharp(base).extract({ left: 0, top: probeTop, width: w, height: Math.min(probeH, h - probeTop) }).stats();
+    const lum = (0.299 * st.channels[0].mean + 0.587 * st.channels[1].mean + 0.114 * st.channels[2].mean) / 255;
+    const darkText = lum > 0.58;
+    const color = darkText ? "#141414" : "#ffffff";
+
+    const parts: { data: Buffer; w: number; h: number; pill?: { color: string } }[] = [];
+    if (t.headline) {
+      const boxH = t.headline.length <= 12 ? h * 0.095 : h * 0.14;
+      parts.push(await renderText(t.headline, fonts.head.family, fonts.head.file, color, zoneW, boxH));
+    }
+    if (t.subtext) parts.push(await renderText(t.subtext, fonts.body.family, fonts.body.file, color, zoneW * 0.92, h * 0.07));
+    if (t.cta) {
+      const pill = hexToRgb(t.accent ?? "") ? t.accent! : darkText ? "#141414" : "#ffffff";
+      const r = await renderText(t.cta, fonts.head.family, fonts.head.file, textColorFor(pill), zoneW * 0.6, h * 0.032);
+      parts.push({ ...r, pill: { color: pill } });
+    }
+
+    const pillPadX = Math.round(h * 0.03);
+    const pillPadY = Math.round(h * 0.014);
+    const heights = parts.map((p) => (p.pill ? p.h + pillPadY * 2 : p.h));
+    const total = heights.reduce((a, b) => a + b, 0) + gap * (parts.length - 1);
+
+    let y0: number;
+    if (t.position === "ust") y0 = Math.round(h * 0.06) + (logoTop && logoBox ? logoBox.top + logoBox.h : 0);
+    else if (t.position === "alt") y0 = Math.round(h - barH - h * 0.05 - total - (logoBottom && logoBox ? logoBox.h + margin : 0));
+    else y0 = Math.round((h - total) / 2);
+    y0 = Math.max(0, Math.min(y0, h - barH - total));
+
+    // soft scrim behind the text for legibility
+    const pad = Math.round(h * 0.07);
+    // top/bottom scrims run to the image edge so there is no visible seam
+    const sTop = t.position === "ust" ? 0 : Math.max(0, y0 - pad);
+    const sBottom = t.position === "alt" ? h - barH : Math.min(h - barH, y0 + total + pad);
+    const sH = Math.max(1, sBottom - sTop);
+    const scrim = darkText ? "#ffffff" : "#000000";
+    const maxOp = darkText ? 0.5 : 0.42;
+    const stops =
+      t.position === "ust"
+        ? `<stop offset="0" stop-opacity="${maxOp}"/><stop offset="0.65" stop-opacity="${maxOp * 0.7}"/><stop offset="1" stop-opacity="0"/>`
+        : t.position === "alt"
+          ? `<stop offset="0" stop-opacity="0"/><stop offset="0.35" stop-opacity="${maxOp * 0.7}"/><stop offset="1" stop-opacity="${maxOp}"/>`
+          : `<stop offset="0" stop-opacity="0"/><stop offset="0.5" stop-opacity="${maxOp}"/><stop offset="1" stop-opacity="0"/>`;
+    const svg = `<svg width="${w}" height="${sH}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">${stops.replace(/<stop /g, `<stop stop-color="${scrim}" `)}</linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`;
+    layers.push({ input: Buffer.from(svg), top: sTop, left: 0 });
+
+    let y = y0;
+    parts.forEach((p, i) => {
+      if (p.pill) {
+        const pw = p.w + pillPadX * 2;
+        const ph = p.h + pillPadY * 2;
+        const px = Math.round((w - pw) / 2);
+        const pillSvg = `<svg width="${pw}" height="${ph}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" rx="${Math.round(ph / 2)}" fill="${p.pill.color}"/></svg>`;
+        layers.push({ input: Buffer.from(pillSvg), top: y, left: px });
+        layers.push({ input: p.data, top: y + pillPadY, left: px + pillPadX });
+      } else {
+        layers.push({ input: p.data, top: y, left: Math.round((w - p.w) / 2) });
+      }
+      y += heights[i] + gap;
+    });
+  }
+
+  if (opts.logo && logoBox) {
+    const logo = await sharp(opts.logo).resize(logoBox.w, logoBox.h, { fit: "fill" }).png().toBuffer();
+    layers.push({ input: logo, top: logoBox.top, left: logoBox.left });
   }
 
   if (!layers.length) return base;

@@ -126,48 +126,125 @@ export async function testProvider(p: Provider): Promise<string> {
 
 // ---------- text ----------
 
+export const PLAN_FIELDS = ["headline", "subtext", "cta", "image_prompt", "caption", "hashtags"] as const;
+
+const OA_PLAN_SCHEMA = {
+  type: "json_schema",
+  json_schema: {
+    name: "content_plan",
+    strict: true,
+    schema: {
+      type: "object",
+      properties: {
+        headline: { type: "string" },
+        subtext: { type: "string" },
+        cta: { type: "string" },
+        image_prompt: { type: "string" },
+        caption: { type: "string" },
+        hashtags: { type: "array", items: { type: "string" } },
+      },
+      required: [...PLAN_FIELDS],
+      additionalProperties: false,
+    },
+  },
+};
+
+const GOOGLE_PLAN_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    headline: { type: "STRING" },
+    subtext: { type: "STRING" },
+    cta: { type: "STRING" },
+    image_prompt: { type: "STRING" },
+    caption: { type: "STRING" },
+    hashtags: { type: "ARRAY", items: { type: "STRING" } },
+  },
+  required: [...PLAN_FIELDS],
+};
+
+const RETRYABLE = new Set([400, 404, 422]);
+
+function googleThinking(model: string, level: "low" | "default") {
+  if (level !== "low") return undefined;
+  if (/gemini-2\.5/.test(model)) return { thinkingBudget: 512 };
+  if (/gemini-[3-9]/.test(model)) return { thinkingLevel: "low" };
+  return undefined;
+}
+
+/**
+ * Text call. `json` asks for the content-plan schema; `reasoning: "low"` keeps
+ * thinking tokens down. Unsupported extras are dropped automatically on a 4xx.
+ */
 export async function chatText(opts: {
   provider: Provider;
   model: string;
   system: string;
   user: string;
   images: string[];
+  json?: boolean;
+  reasoning?: "low" | "default";
+  maxTokens?: number;
 }): Promise<{ text: string; cost: number }> {
   const { provider: p, model } = opts;
+  const reasoning = opts.reasoning ?? "low";
+
   if (p.type === "google") {
-    const res = await fetch(`${p.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": p.apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: opts.system }] },
-        contents: [{ role: "user", parts: [{ text: opts.user }, ...opts.images.map((u) => ({ inlineData: splitDataUrl(u) }))] }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.8 },
-      }),
-      signal: AbortSignal.timeout(TEXT_TIMEOUT),
-    });
+    const base = {
+      systemInstruction: { parts: [{ text: opts.system }] },
+      contents: [{ role: "user", parts: [{ text: opts.user }, ...opts.images.map((u) => ({ inlineData: splitDataUrl(u) }))] }],
+    };
+    const gen: Record<string, unknown> = { temperature: 0.7 };
+    if (opts.json) gen.responseMimeType = "application/json";
+    const extras: Record<string, unknown> = { ...gen };
+    if (opts.json) extras.responseSchema = GOOGLE_PLAN_SCHEMA;
+    const thinking = googleThinking(model, reasoning);
+    if (thinking) extras.thinkingConfig = thinking;
+    if (opts.maxTokens) extras.maxOutputTokens = opts.maxTokens;
+    const call = (generationConfig: Record<string, unknown>) =>
+      fetch(`${p.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": p.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ ...base, generationConfig }),
+        signal: AbortSignal.timeout(TEXT_TIMEOUT),
+      });
+    let res = await call(extras);
+    if (!res.ok && RETRYABLE.has(res.status)) res = await call(gen);
     if (!res.ok) throw new Error("Metin modeli hatası " + (await readError(res)));
     const j = await res.json();
-    const text = (j.candidates?.[0]?.content?.parts ?? []).map((x: { text?: string }) => x.text ?? "").join("");
+    const text = (j.candidates?.[0]?.content?.parts ?? [])
+      .filter((x: { thought?: boolean }) => !x.thought)
+      .map((x: { text?: string }) => x.text ?? "")
+      .join("");
     return { text, cost: 0 };
   }
-  const body: Record<string, unknown> = {
+
+  const base: Record<string, unknown> = {
     model,
-    temperature: 0.8,
+    temperature: 0.7,
     messages: [
       { role: "system", content: opts.system },
       {
         role: "user",
-        content: [{ type: "text", text: opts.user }, ...opts.images.map((u) => ({ type: "image_url", image_url: { url: u } }))],
+        content: opts.images.length
+          ? [{ type: "text", text: opts.user }, ...opts.images.map((u) => ({ type: "image_url", image_url: { url: u } }))]
+          : opts.user,
       },
     ],
   };
-  if (p.type === "openrouter") body.usage = { include: true };
-  const res = await fetch(`${p.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: oaHeaders(p),
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TEXT_TIMEOUT),
-  });
+  if (p.type === "openrouter") base.usage = { include: true };
+  const full: Record<string, unknown> = { ...base };
+  if (opts.json) full.response_format = OA_PLAN_SCHEMA;
+  if (reasoning === "low" && p.type === "openrouter") full.reasoning = { effort: "low" };
+  if (opts.maxTokens && reasoning === "low") full.max_tokens = opts.maxTokens;
+  const call = (body: Record<string, unknown>) =>
+    fetch(`${p.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: oaHeaders(p),
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TEXT_TIMEOUT),
+    });
+  let res = await call(full);
+  if (!res.ok && RETRYABLE.has(res.status)) res = await call(base);
   if (!res.ok) throw new Error("Metin modeli hatası " + (await readError(res)));
   const j = await res.json();
   if (j.error) throw new Error("Metin modeli hatası: " + (j.error.message ?? JSON.stringify(j.error)));
@@ -189,22 +266,30 @@ export async function generateImage(opts: {
   prompt: string;
   images: string[];
   aspect: string;
+  imageSize?: "1K" | "2K";
 }): Promise<{ image: Buffer; cost: number }> {
   const { provider: p, model } = opts;
+  const big = opts.imageSize === "2K";
   if (p.type === "google") {
-    const res = await fetch(`${p.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": p.apiKey, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: opts.prompt }, ...opts.images.map((u) => ({ inlineData: splitDataUrl(u) }))] }],
-        generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: opts.aspect } },
-      }),
-      signal: AbortSignal.timeout(IMAGE_TIMEOUT),
-    });
+    const call = (withSize: boolean) =>
+      fetch(`${p.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": p.apiKey, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: opts.prompt }, ...opts.images.map((u) => ({ inlineData: splitDataUrl(u) }))] }],
+          generationConfig: {
+            responseModalities: ["TEXT", "IMAGE"],
+            imageConfig: withSize ? { aspectRatio: opts.aspect, imageSize: "2K" } : { aspectRatio: opts.aspect },
+          },
+        }),
+        signal: AbortSignal.timeout(IMAGE_TIMEOUT),
+      });
+    let res = await call(big);
+    if (!res.ok && big && RETRYABLE.has(res.status)) res = await call(false);
     if (!res.ok) throw new Error("Görsel modeli hatası " + (await readError(res)));
     const j = await res.json();
     const parts = j.candidates?.[0]?.content?.parts ?? [];
-    const imgPart = parts.find((x: { inlineData?: { data?: string } }) => x.inlineData?.data);
+    const imgPart = parts.find((x: { inlineData?: { data?: string }; thought?: boolean }) => x.inlineData?.data && !x.thought);
     if (!imgPart) {
       const txt = parts.map((x: { text?: string }) => x.text ?? "").join(" ").trim();
       throw new Error("Model görsel döndürmedi." + (txt ? ` Model yanıtı: ${txt.slice(0, 300)}` : ""));
@@ -219,24 +304,30 @@ export async function generateImage(opts: {
     if (info?.outputs && !info.outputs.includes("text")) modalities = ["image"];
   } catch {}
 
-  const body: Record<string, unknown> = {
-    model,
-    modalities,
-    image_config: { aspect_ratio: opts.aspect },
-    messages: [
-      {
-        role: "user",
-        content: [{ type: "text", text: opts.prompt }, ...opts.images.map((u) => ({ type: "image_url", image_url: { url: u } }))],
-      },
-    ],
+  const body = (withSize: boolean): Record<string, unknown> => {
+    const b: Record<string, unknown> = {
+      model,
+      modalities,
+      image_config: withSize ? { aspect_ratio: opts.aspect, image_size: "2K" } : { aspect_ratio: opts.aspect },
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "text", text: opts.prompt }, ...opts.images.map((u) => ({ type: "image_url", image_url: { url: u } }))],
+        },
+      ],
+    };
+    if (p.type === "openrouter") b.usage = { include: true };
+    return b;
   };
-  if (p.type === "openrouter") body.usage = { include: true };
-  const res = await fetch(`${p.baseUrl}/chat/completions`, {
-    method: "POST",
-    headers: oaHeaders(p),
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(IMAGE_TIMEOUT),
-  });
+  const call = (withSize: boolean) =>
+    fetch(`${p.baseUrl}/chat/completions`, {
+      method: "POST",
+      headers: oaHeaders(p),
+      body: JSON.stringify(body(withSize)),
+      signal: AbortSignal.timeout(IMAGE_TIMEOUT),
+    });
+  let res = await call(big);
+  if (!res.ok && big && RETRYABLE.has(res.status)) res = await call(false);
   if (!res.ok) throw new Error("Görsel modeli hatası " + (await readError(res)));
   const j = await res.json();
   if (j.error) throw new Error("Görsel modeli hatası: " + (j.error.message ?? JSON.stringify(j.error)));

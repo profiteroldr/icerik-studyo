@@ -1,7 +1,7 @@
 import { HttpError, json, route } from "@/lib/http";
-import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES } from "@/lib/content";
+import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 import { getAsset, getBusiness } from "@/lib/repo";
-import { createAndStartJob } from "@/lib/jobs";
+import { createJob } from "@/lib/jobs";
 import { getModelSettings } from "@/lib/settings";
 
 export const POST = route(async (req) => {
@@ -25,8 +25,9 @@ export const POST = route(async (req) => {
   }
   if (logoMode !== "none" && !logoAssetId) throw new HttpError(400, "Logo eklenmesi seçildi ama işletmenin logosu yok.");
   const ms = getModelSettings();
-  if (!ms.textModel || !ms.imageModel) throw new HttpError(400, "Önce Ayarlar'dan metin ve görsel modelini seçin.");
-  const id = createAndStartJob({
+  if (!ms.textModel) throw new HttpError(400, "Önce Ayarlar'dan metin modelini seçin.");
+  if (b.auto_approve && !ms.imageModel) throw new HttpError(400, "Önce Ayarlar'dan görsel modelini seçin.");
+  const id = createJob({
     business_id: businessId,
     kind: "full",
     content_type: b.content_type,
@@ -34,6 +35,9 @@ export const POST = route(async (req) => {
     logo_mode: logoMode,
     contact_mode: contactMode,
     logo_asset_id: logoAssetId,
+    text_mode: isOneOf(TEXT_MODES, b.text_mode) ? b.text_mode : "system",
+    text_position: isOneOf(TEXT_POSITIONS, b.text_position) ? b.text_position : "ust",
+    auto_approve: !!b.auto_approve,
     note: String(b.note ?? "").slice(0, 4000),
     asset_ids: assetIds,
   });

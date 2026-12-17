@@ -1,5 +1,6 @@
 import { HttpError } from "./http";
 import { isOneOf, LOGO_POSITIONS } from "./content";
+import { FONT_SETS } from "./fonts";
 
 const TEXT_FIELDS = ["name", "sector", "description", "phone", "email", "instagram", "website", "address", "tone", "audience", "avoid"] as const;
 
@@ -19,6 +20,10 @@ export function businessFields(b: Record<string, unknown>) {
   if ("logo_position" in b) {
     if (!isOneOf(LOGO_POSITIONS, b.logo_position)) throw new HttpError(400, "Geçersiz logo konumu.");
     out.logo_position = b.logo_position as string;
+  }
+  if ("font" in b) {
+    if (!FONT_SETS.some((f) => f.id === b.font)) throw new HttpError(400, "Geçersiz yazı tipi.");
+    out.font = b.font as string;
   }
   if ("logo_asset_id" in b) out.logo_asset_id = b.logo_asset_id ? Number(b.logo_asset_id) : null;
   return out;

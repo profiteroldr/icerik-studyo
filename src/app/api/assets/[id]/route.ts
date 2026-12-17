@@ -14,3 +14,13 @@ export const DELETE = route<Ctx>(async (_req, { params }) => {
   if (!fileInUse(a.file)) deleteDataFile(a.file);
   return json({ ok: true });
 });
+
+export const PATCH = route<Ctx>(async (req, { params }) => {
+  const id = intParam((await params).id);
+  const a = getAsset(id);
+  if (!a) throw new HttpError(404, "Görsel bulunamadı.");
+  const b = await req.json();
+  const desc = String(b.description ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
+  getDb().prepare("UPDATE assets SET description = ?, analysis_status = ? WHERE id = ?").run(desc, desc ? "done" : "", id);
+  return json(getAsset(id));
+});

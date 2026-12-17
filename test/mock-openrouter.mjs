@@ -54,20 +54,29 @@ const server = http.createServer(async (req, res) => {
     const j = JSON.parse(body);
     const imgs = j.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((c) => c.type === "image_url").length;
     const text = j.messages.map((m) => (typeof m.content === "string" ? m.content : m.content.filter((c) => c.type === "text").map((c) => c.text).join("\n"))).join("\n---\n");
-    log.push({ model: j.model, modalities: j.modalities, image_config: j.image_config, images: imgs, text });
+    log.push({ model: j.model, modalities: j.modalities, image_config: j.image_config, images: imgs, text, response_format: !!j.response_format, reasoning: j.reasoning, max_tokens: j.max_tokens });
+    if (process.env.MOCK_REJECT_SCHEMA && j.response_format) return send(400, { error: { message: "response_format not supported" } });
     if (j.modalities?.includes("image")) {
-      const png = await fakeImage(j.image_config?.aspect_ratio, "Yeni Sezon Kumaşlar");
+      const png = await fakeImage(j.image_config?.aspect_ratio, text.includes("Do NOT render any text") ? "" : "Yeni Sezon Kumaşlar");
       return send(200, {
         choices: [{ message: { role: "assistant", content: "", images: [{ type: "image_url", image_url: { url: "data:image/png;base64," + png.toString("base64") } }] } }],
         usage: { cost: 0.134 },
       });
+    }
+    const sys = j.messages[0].content;
+    if (typeof sys === "string" && sys.includes("tarif eden")) {
+      return send(200, { choices: [{ message: { content: "Bej renkli keten kumaş topu; mat, doğal dokulu ve ince dokumalı yüzey." } }], usage: { cost: 0.0004 } });
+    }
+    const fixing = text.includes("DÜZELTİLMESİ GEREKENLER");
+    if (text.includes("GÖREV: Görsel hazır")) {
+      return send(200, { choices: [{ message: { content: JSON.stringify({ headline: "x", subtext: "", cta: "", image_prompt: "same", caption: "Yenilenmiş kısa açıklama ✨", hashtags: ["#a1","#a2","#a3","#a4","#a5"] }) } }], usage: { cost: 0.001 } });
     }
     const plan = {
       headline: "Yeni Sezon Kumaşlar",
       subtext: "Doğal dokular, zamansız renkler",
       cta: "Hemen İncele",
       image_prompt: "Premium flat lay of fabric rolls on warm beige background, soft daylight, headline at top in elegant serif.",
-      caption: "Yeni sezon kumaşlarımız raflarda! 🧵\n\nDoğal dokular ve zamansız renklerle koleksiyonunuzu yenileyin. #kumaş",
+      caption: fixing ? "Yeni sezon kumaşlarımız raflarda! 🧵\n\nDoğal dokular ve zamansız renklerle koleksiyonunuzu yenileyin." : "Yeni sezon kumaşlarımız raflarda, ucuz değil kaliteli! 🧵 #kumaş",
       hashtags: ["#kumaş", "#kumas toptan", "kumaşçı", "#tekstil", "#yenisezon", "#fazla"],
     };
     return send(200, { choices: [{ message: { role: "assistant", content: "```json\n" + JSON.stringify(plan) + "\n```" } }], usage: { cost: 0.0021 } });

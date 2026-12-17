@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
-import type { Job } from "./types";
-import { aspectInfo, contentTypeLabel } from "@/lib/content";
+import type { Job, Plan } from "./types";
+import { aspectInfo, contentTypeLabel, TEXT_POSITIONS } from "@/lib/content";
 
-function fullCaption(j: Job) {
+function fullCaption(j: { caption: string; hashtags: string[] }) {
   return [j.caption.trim(), j.hashtags.join(" ")].filter(Boolean).join("\n\n");
 }
 
@@ -14,6 +14,117 @@ function slug(s: string) {
     .replace(/ç/g, "c").replace(/ğ/g, "g").replace(/ı/g, "i").replace(/ö/g, "o").replace(/ş/g, "s").replace(/ü/g, "u")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
+}
+
+const KIND_TEXT: Record<string, string> = { revise_image: "revizyon", caption: "açıklama yenilemesi", retext: "metin düzenlemesi" };
+
+function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () => void; onReplan: () => void }) {
+  const p = job.plan!;
+  const [plan, setPlan] = useState<Plan>(p);
+  const [tags, setTags] = useState(p.hashtags.join(" "));
+  const [note, setNote] = useState("");
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const set = (k: keyof Plan, v: string) => setPlan((x) => ({ ...x, [k]: v }));
+  const tagCount = tags.split(/\s+/).filter(Boolean).length;
+
+  async function approve() {
+    setBusy(true);
+    setErr("");
+    try {
+      await api(`/api/jobs/${job.id}/approve`, { body: { plan: { ...plan, hashtags: tags } } });
+      onApproved();
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+  async function replan() {
+    setBusy(true);
+    setErr("");
+    try {
+      await api(`/api/jobs/${job.id}/replan`, { body: { note } });
+      onReplan();
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="stack">
+      <div className="msg info">
+        {job.status === "failed" ? "Görsel üretilemedi. Planı kontrol edip tekrar deneyebilirsin." : "Plan hazır. Kontrol et, istersen düzenle, sonra görseli üret."}
+        <span className="muted"> · Şu ana kadar: {money(job.cost)}</span>
+      </div>
+      {job.status === "failed" && job.error && <div className="msg err">{job.error}</div>}
+      {job.text_mode !== "none" && (
+        <>
+          <label className="field"><span>Başlık</span><input value={plan.headline} onChange={(e) => set("headline", e.target.value)} /></label>
+          <div className="grid2">
+            <label className="field"><span>Destek metni</span><input value={plan.subtext} onChange={(e) => set("subtext", e.target.value)} /></label>
+            <label className="field"><span>Eylem çağrısı (CTA)</span><input value={plan.cta} onChange={(e) => set("cta", e.target.value)} /></label>
+          </div>
+        </>
+      )}
+      <label className="field"><span>Açıklama</span><textarea rows={6} value={plan.caption} onChange={(e) => set("caption", e.target.value)} /></label>
+      <label className="field">
+        <span>Hashtagler ({tagCount}/5)</span>
+        <input value={tags} onChange={(e) => setTags(e.target.value)} className={tagCount !== 5 ? "warn" : ""} />
+      </label>
+      <div>
+        <button className="btn small" onClick={() => setShowPrompt(!showPrompt)}>{showPrompt ? "Tasarım talimatını gizle" : "Tasarım talimatını göster"}</button>
+        {showPrompt && (
+          <textarea style={{ marginTop: 8 }} rows={7} className="mono" value={plan.image_prompt} onChange={(e) => set("image_prompt", e.target.value)} />
+        )}
+      </div>
+      {err && <div className="msg err">{err}</div>}
+      <button className="btn primary big" onClick={approve} disabled={busy}>Görseli üret</button>
+      <div className="card" style={{ padding: 14 }}>
+        <label className="field">
+          <span>Planı yeniden yazdır</span>
+          <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="İsteğe bağlı: daha samimi, fiyatı başlıkta kullan…" />
+        </label>
+        <div className="row" style={{ marginTop: 8 }}>
+          <button className="btn" onClick={replan} disabled={busy}>Yeni plan</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RetextForm({ job, onDone }: { job: Job; onDone: (id: number) => void }) {
+  const [t, setT] = useState({ headline: job.plan?.headline ?? "", subtext: job.plan?.subtext ?? "", cta: job.plan?.cta ?? "", position: job.text_position });
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      const r = await api<{ id: number }>(`/api/jobs/${job.id}/retext`, { body: t });
+      onDone(r.id);
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack" style={{ gap: 0 }}>
+      <label className="field"><span>Başlık</span><input value={t.headline} onChange={(e) => setT({ ...t, headline: e.target.value })} /></label>
+      <div className="grid2" style={{ marginTop: 8 }}>
+        <label className="field"><span>Destek metni</span><input value={t.subtext} onChange={(e) => setT({ ...t, subtext: e.target.value })} /></label>
+        <label className="field"><span>CTA</span><input value={t.cta} onChange={(e) => setT({ ...t, cta: e.target.value })} /></label>
+      </div>
+      <div className="row" style={{ marginTop: 8 }}>
+        <div className="seg">
+          {TEXT_POSITIONS.map((p) => (
+            <button key={p.id} className={t.position === p.id ? "on" : ""} onClick={() => setT({ ...t, position: p.id })}>{p.label}</button>
+          ))}
+        </div>
+        <button className="btn" onClick={save} disabled={busy}>{busy ? "Basılıyor…" : "Metni yeniden bas (ücretsiz)"}</button>
+      </div>
+    </div>
+  );
 }
 
 export default function JobResult({
@@ -34,13 +145,14 @@ export default function JobResult({
   const [revise, setRevise] = useState("");
   const [captionNote, setCaptionNote] = useState("");
   const [busy, setBusy] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [panel, setPanel] = useState<"" | "text" | "revise" | "caption">("");
   const started = useRef(Date.now());
 
   useEffect(() => {
     let stop = false;
     let timer: ReturnType<typeof setTimeout>;
     started.current = Date.now();
-    setJob(null);
     setErr("");
     async function poll() {
       try {
@@ -59,6 +171,11 @@ export default function JobResult({
       clearTimeout(timer);
       clearInterval(tick);
     };
+  }, [jobId, reload]);
+
+  useEffect(() => {
+    setJob(null);
+    setPanel("");
   }, [jobId]);
 
   if (err) return <div className="msg err">{err}</div>;
@@ -66,6 +183,10 @@ export default function JobResult({
 
   const asp = aspectInfo(job.aspect);
   const active = job.status === "queued" || job.status === "running";
+  const refresh = () => {
+    setJob((j) => (j ? { ...j, status: "queued", step: "Sırada" } : j));
+    setReload((r) => r + 1);
+  };
 
   async function startFollowUp(url: string, body: unknown) {
     setBusy(true);
@@ -107,14 +228,28 @@ export default function JobResult({
     }
   }
 
+  async function rate(v: number) {
+    const next = job!.rating === v ? 0 : v;
+    const r = await api<{ rating: number | null }>(`/api/jobs/${job!.id}/rate`, { body: { rating: next } }).catch(() => null);
+    if (r) setJob({ ...job!, rating: r.rating });
+  }
+
   if (active)
     return (
-      <div className="placeholder" style={{ aspectRatio: `${asp.w}/${asp.h}` }}>
+      <div className="placeholder" style={{ aspectRatio: job.plan ? `${asp.w}/${asp.h}` : "4/3" }}>
         <div>
           <div className="spinner" />
           <div style={{ fontWeight: 600 }}>{job.step || "Sırada"}</div>
-          <div className="muted small">{elapsed} sn · genelde 30–90 sn sürer</div>
+          <div className="muted small">{elapsed} sn</div>
         </div>
+      </div>
+    );
+
+  if ((job.status === "awaiting" || job.status === "failed") && job.kind === "full" && job.plan)
+    return (
+      <div className="stack">
+        <PlanEditor job={job} onApproved={refresh} onReplan={refresh} />
+        {onDeleted && <button className="btn danger small" onClick={remove}>Sil</button>}
       </div>
     );
 
@@ -140,7 +275,10 @@ export default function JobResult({
       <div className="row">
         <a className="btn primary" href={fileUrl(job.output_file, fileName)}>Görseli indir</a>
         <button className="btn" onClick={copy}>{copied ? "Kopyalandı ✓" : "Açıklamayı kopyala"}</button>
-        {onDeleted && <button className="btn danger" onClick={remove}>Sil</button>}
+        <div className="row" style={{ gap: 4, marginLeft: "auto" }}>
+          <button className={`btn small ${job.rating === 1 ? "liked" : ""}`} title="Beğendim – sonraki üretimlerde örnek alınır" onClick={() => rate(1)}>👍</button>
+          <button className={`btn small ${job.rating === -1 ? "disliked" : ""}`} title="Beğenmedim – bu tarzdan kaçınılır" onClick={() => rate(-1)}>👎</button>
+        </div>
       </div>
       <div>
         <h3>Açıklama</h3>
@@ -154,43 +292,47 @@ export default function JobResult({
           )}
         </div>
       </div>
-      {job.plan && (job.plan.headline || job.plan.subtext || job.plan.cta) && (
-        <div className="small">
-          <h3>Görsel üstü metin</h3>
-          {[job.plan.headline, job.plan.subtext, job.plan.cta].filter(Boolean).join(" · ")}
+      <div className="seg">
+        {job.text_mode === "system" && (
+          <button className={panel === "text" ? "on" : ""} onClick={() => setPanel(panel === "text" ? "" : "text")}>Metni düzenle (ücretsiz)</button>
+        )}
+        <button className={panel === "revise" ? "on" : ""} onClick={() => setPanel(panel === "revise" ? "" : "revise")}>Görseli revize et</button>
+        <button className={panel === "caption" ? "on" : ""} onClick={() => setPanel(panel === "caption" ? "" : "caption")}>Açıklamayı yenile</button>
+      </div>
+      {panel !== "" && (
+        <div className="card" style={{ padding: 14 }}>
+          {panel === "text" && <RetextForm job={job} onDone={(id) => onJobChange?.(id)} />}
+          {panel === "revise" && (
+            <>
+              <label className="field">
+                <span>Görselde ne değişsin?</span>
+                <textarea rows={2} style={{ minHeight: 56 }} value={revise} onChange={(e) => setRevise(e.target.value)} placeholder="Örn: arka planı daha açık yap, ürünü biraz büyüt" />
+              </label>
+              <div className="row" style={{ marginTop: 8 }}>
+                <button className="btn" disabled={busy || !revise.trim()} onClick={() => startFollowUp(`/api/jobs/${job.id}/revise`, { note: revise })}>Revize et</button>
+              </div>
+            </>
+          )}
+          {panel === "caption" && (
+            <>
+              <label className="field">
+                <span>Açıklama için istek (isteğe bağlı)</span>
+                <input value={captionNote} onChange={(e) => setCaptionNote(e.target.value)} placeholder="Daha kısa, daha samimi…" />
+              </label>
+              <div className="row" style={{ marginTop: 8 }}>
+                <button className="btn" disabled={busy} onClick={() => startFollowUp(`/api/jobs/${job.id}/caption`, { note: captionNote })}>Açıklamayı yenile</button>
+              </div>
+            </>
+          )}
         </div>
       )}
-      <div className="card" style={{ padding: 14 }}>
-        <label className="field">
-          <span>Görseli revize et</span>
-          <textarea
-            rows={2}
-            style={{ minHeight: 56 }}
-            value={revise}
-            onChange={(e) => setRevise(e.target.value)}
-            placeholder="Örn: arka planı daha açık yap, başlığı büyüt"
-          />
-        </label>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button className="btn" disabled={busy || !revise.trim()} onClick={() => startFollowUp(`/api/jobs/${job.id}/revise`, { note: revise })}>
-            Revize et
-          </button>
+      <div className="row between">
+        <div className="muted small">
+          #{job.id} · {fmtDate(job.created_at)} · {contentTypeLabel(job.content_type)} · {job.aspect} · Maliyet: {money(job.cost)}
+          {job.image_model && <> · <span className="mono">{job.image_model}</span></>}
+          {job.kind !== "full" && job.parent_id && <> · #{job.parent_id} içeriğinden {KIND_TEXT[job.kind]}</>}
         </div>
-        <label className="field" style={{ marginTop: 14 }}>
-          <span>Açıklamayı yenile</span>
-          <input value={captionNote} onChange={(e) => setCaptionNote(e.target.value)} placeholder="İsteğe bağlı: daha kısa, daha samimi…" />
-        </label>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button className="btn" disabled={busy} onClick={() => startFollowUp(`/api/jobs/${job.id}/caption`, { note: captionNote })}>
-            Açıklamayı yenile
-          </button>
-        </div>
-      </div>
-      <div className="muted small">
-        #{job.id} · {fmtDate(job.created_at)} · {contentTypeLabel(job.content_type)} · {job.aspect} · Maliyet: {money(job.cost)}
-        {job.text_model && <> · Metin: <span className="mono">{job.text_model}</span></>}
-        {job.image_model && <> · Görsel: <span className="mono">{job.image_model}</span></>}
-        {job.kind !== "full" && job.parent_id && <> · #{job.parent_id} içeriğinden {job.kind === "caption" ? "açıklama yenilemesi" : "revizyon"}</>}
+        {onDeleted && <button className="btn danger small" onClick={remove}>Sil</button>}
       </div>
     </div>
   );

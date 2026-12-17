@@ -16,7 +16,7 @@ RUN npm run build
 # ---- run ----
 FROM node:22-bookworm-slim AS run
 WORKDIR /app
-# Fonts are needed to draw the contact bar (Turkish characters) on images.
+# Bundled fonts (./fonts) draw text on images; dejavu is a fallback for fontconfig.
 RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core fontconfig curl \
   && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
@@ -26,6 +26,7 @@ ENV NODE_ENV=production \
     DATA_DIR=/data
 COPY --from=build /app/.next/standalone ./
 COPY --from=build /app/.next/static ./.next/static
+COPY --from=build /app/fonts ./fonts
 RUN mkdir -p /data
 VOLUME /data
 EXPOSE 3000

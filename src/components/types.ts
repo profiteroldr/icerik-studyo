@@ -1,4 +1,4 @@
-export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number };
+export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string };
 export type Business = {
   id: number;
   name: string;
@@ -15,6 +15,7 @@ export type Business = {
   avoid: string;
   logo_asset_id: number | null;
   logo_position: string;
+  font: string;
   job_count?: number;
   logo_file?: string | null;
   assets?: Asset[];
@@ -24,14 +25,17 @@ export type Job = {
   id: number;
   business_id: number;
   business_name?: string;
-  kind: "full" | "revise_image" | "caption";
+  kind: "full" | "revise_image" | "caption" | "retext";
   parent_id: number | null;
-  status: "queued" | "running" | "done" | "failed";
+  status: "queued" | "running" | "awaiting" | "done" | "failed";
   step: string;
   content_type: string;
   aspect: string;
   logo_mode: string;
   contact_mode: string;
+  text_mode: string;
+  text_position: string;
+  rating: number | null;
   note: string;
   revise_note: string;
   plan: Plan | null;

@@ -1,9 +1,12 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Asset } from "./types";
 
-/** Library of one asset kind: select (picker mode) or manage (delete / set default). */
+/**
+ * Library of one asset kind.
+ * Picker mode (onToggle): click selects. Manage mode: click opens the description editor (logos: sets default).
+ */
 export default function AssetPicker(props: {
   businessId: number;
   kind: "product" | "model" | "logo";
@@ -14,11 +17,31 @@ export default function AssetPicker(props: {
   onDelete?: (id: number) => void;
   defaultId?: number | null;
   onSetDefault?: (id: number) => void;
+  onAssetsChange?: (assets: Asset[]) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [editing, setEditing] = useState<number | null>(null);
+  const [desc, setDesc] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const list = props.assets.filter((a) => a.kind === props.kind);
+  const pending = list.some((a) => a.analysis_status === "pending");
+  const { onAssetsChange, businessId } = props;
+
+  // While analyses are running, refresh the library every few seconds.
+  useEffect(() => {
+    if (!pending || !onAssetsChange) return;
+    const t = setTimeout(async () => {
+      const b = await api<{ assets: Asset[] }>(`/api/businesses/${businessId}`).catch(() => null);
+      if (b) onAssetsChange(b.assets);
+    }, 3000);
+    return () => clearTimeout(t);
+  }, [pending, onAssetsChange, businessId, props.assets]);
+
+  const current = list.find((a) => a.id === editing) ?? null;
+  useEffect(() => {
+    if (current) setDesc(current.description);
+  }, [current?.id, current?.description]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -38,6 +61,33 @@ export default function AssetPicker(props: {
     }
   }
 
+  async function saveDesc() {
+    if (!current) return;
+    try {
+      const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { description: desc } });
+      props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
+      setEditing(null);
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  async function reanalyze() {
+    if (!current) return;
+    try {
+      await api(`/api/assets/${current.id}/analyze`, { method: "POST" });
+      props.onAssetsChange?.(props.assets.map((x) => (x.id === current.id ? { ...x, analysis_status: "pending" } : x)));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }
+
+  function click(a: Asset) {
+    if (props.onToggle) return props.onToggle(a.id);
+    if (props.kind === "logo") return props.onSetDefault?.(a.id);
+    setEditing(editing === a.id ? null : a.id);
+  }
+
   return (
     <div>
       <div className="thumbs">
@@ -46,16 +96,18 @@ export default function AssetPicker(props: {
           <input ref={input} type="file" accept="image/*" multiple={props.kind !== "logo"} onChange={(e) => upload(e.target.files)} disabled={busy} />
         </label>
         {list.map((a) => {
-          const on = props.selected?.includes(a.id);
+          const on = props.selected?.includes(a.id) || editing === a.id;
           return (
             <div
               key={a.id}
               className={`thumb ${props.kind === "logo" ? "logo" : ""} ${on ? "on" : ""}`}
-              onClick={() => (props.onToggle ? props.onToggle(a.id) : props.onSetDefault?.(a.id))}
-              title={a.original_name}
+              onClick={() => click(a)}
+              title={a.description || a.original_name}
             >
               <img src={fileUrl(a.file)} alt="" loading="lazy" />
-              {on && <span className="tick">✓</span>}
+              {props.selected?.includes(a.id) && <span className="tick">✓</span>}
+              {a.analysis_status === "pending" && <span className="state">Analiz…</span>}
+              {a.analysis_status === "failed" && <span className="state">Tanım yok</span>}
               {props.defaultId === a.id && <span className="star">Varsayılan</span>}
               {props.onDelete && (
                 <button
@@ -73,6 +125,27 @@ export default function AssetPicker(props: {
           );
         })}
       </div>
+      {current && (
+        <div className="asset-edit">
+          <img src={fileUrl(current.file)} alt="" />
+          <div className="stack" style={{ gap: 0 }}>
+            <label className="field">
+              <span>Yapay zekânın kullanacağı tanım</span>
+              <textarea
+                rows={3}
+                value={desc}
+                onChange={(e) => setDesc(e.target.value)}
+                placeholder={current.analysis_status === "pending" ? "Analiz ediliyor…" : "Örn: bej keten kumaş, mat doku, ince dokuma"}
+              />
+            </label>
+            <div className="row" style={{ marginTop: 8 }}>
+              <button className="btn small primary" onClick={saveDesc}>Kaydet</button>
+              <button className="btn small" onClick={reanalyze} disabled={current.analysis_status === "pending"}>Yeniden analiz et</button>
+              <button className="btn small" onClick={() => setEditing(null)}>Kapat</button>
+            </div>
+          </div>
+        </div>
+      )}
       {err && <div className="msg err" style={{ marginTop: 8 }}>{err}</div>}
     </div>
   );

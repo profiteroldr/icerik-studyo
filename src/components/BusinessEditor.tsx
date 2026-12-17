@@ -23,7 +23,10 @@ const EMPTY: Form = {
   avoid: "",
   logo_asset_id: null,
   logo_position: "sag-ust",
+  font: "montserrat",
 };
+
+type FontInfo = { id: string; label: string; head: string; body: string };
 
 const TONES = ["Samimi", "Kurumsal", "Premium / lüks", "Enerjik", "Sade ve minimal", "Esprili", "Güven veren"];
 
@@ -34,6 +37,11 @@ export default function BusinessEditor({ id }: { id: number | null }) {
   const [loaded, setLoaded] = useState(id === null);
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fonts, setFonts] = useState<FontInfo[]>([]);
+
+  useEffect(() => {
+    api<{ fonts: FontInfo[] }>("/api/settings").then((s) => setFonts(s.fonts)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (id === null) return;
@@ -177,6 +185,29 @@ export default function BusinessEditor({ id }: { id: number | null }) {
       </div>
 
       <div className="card stack">
+        <h2>Yazı tipi</h2>
+        <div className="grid2" style={{ alignItems: "end" }}>
+          <label className="field">
+            <span>Sistemin bastığı metinlerde kullanılır</span>
+            <select value={form.font} onChange={(e) => set("font", e.target.value)}>
+              {fonts.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
+            </select>
+          </label>
+          {(() => {
+            const f = fonts.find((x) => x.id === form.font);
+            if (!f) return <div />;
+            return (
+              <div className="fontprev">
+                <style>{`@font-face{font-family:"prev-${f.id}-h";src:url(/api/fonts/${f.head})}@font-face{font-family:"prev-${f.id}-b";src:url(/api/fonts/${f.body})}`}</style>
+                <div style={{ fontFamily: `"prev-${f.id}-h"` }}>Yeni Sezon Şıklığı</div>
+                <div style={{ fontFamily: `"prev-${f.id}-b"`, fontSize: 15 }}>Doğal dokular, güçlü renkler – İncele</div>
+              </div>
+            );
+          })()}
+        </div>
+      </div>
+
+      <div className="card stack">
         <h2>Logo</h2>
         {id === null ? (
           <div className="muted">Logo ve görselleri işletmeyi oluşturduktan sonra yükleyebilirsiniz.</div>
@@ -190,6 +221,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
               onDelete={deleteAsset}
               defaultId={form.logo_asset_id}
               onSetDefault={setDefaultLogo}
+              onAssetsChange={setAssets}
             />
             <label className="field" style={{ maxWidth: 260 }}>
               <span>Logo konumu (sistem yerleştirdiğinde)</span>
@@ -203,11 +235,29 @@ export default function BusinessEditor({ id }: { id: number | null }) {
 
       {id !== null && (
         <div className="card stack">
-          <h2>Görsel kütüphanesi</h2>
+          <div className="row between">
+            <h2 style={{ margin: 0 }}>Görsel kütüphanesi</h2>
+            {assets.some((a) => a.kind !== "logo" && !a.description.trim() && a.analysis_status !== "pending") && (
+              <button
+                className="btn small"
+                onClick={async () => {
+                  try {
+                    await api(`/api/businesses/${id}/analyze`, { method: "POST" });
+                    setAssets((list) => list.map((a) => (a.kind !== "logo" && !a.description.trim() ? { ...a, analysis_status: "pending" } : a)));
+                  } catch (e) {
+                    alert((e as Error).message);
+                  }
+                }}
+              >
+                Tanımı olmayanları analiz et
+              </button>
+            )}
+          </div>
           <h3>Ürün</h3>
-          <AssetPicker businessId={id} kind="product" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} />
+          <div className="muted small">Görsele tıklayarak yapay zekânın kullanacağı tanımı görebilir ve düzeltebilirsin. Tanımı olan görseller metin modeline görsel yerine yazı olarak gider (daha ucuz).</div>
+          <AssetPicker businessId={id} kind="product" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} onAssetsChange={setAssets} />
           <h3 style={{ marginTop: 8 }}>Model</h3>
-          <AssetPicker businessId={id} kind="model" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} />
+          <AssetPicker businessId={id} kind="model" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} onAssetsChange={setAssets} />
         </div>
       )}
 

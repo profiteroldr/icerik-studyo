@@ -1,9 +1,9 @@
 import { getDb } from "./db";
-import { aspectInfo, contentTypeLabel, LOGO_POSITIONS, LogoPosition } from "./content";
-import { getModelSettings, getPrompts } from "./settings";
+import { aspectInfo, contentTypeLabel, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
+import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
 import { readDataFile, saveOutput, toDataUrl } from "./storage";
-import { composeFinal, contactItems } from "./overlay";
+import { composeFinal, contactItems, OverlayText } from "./overlay";
 import { Asset, Business, getAsset, getBusiness, getJob, Job, Plan, updateJob } from "./repo";
 
 export type NewJob = {
@@ -15,18 +15,23 @@ export type NewJob = {
   logo_mode: string;
   contact_mode: string;
   logo_asset_id: number | null;
+  text_mode: string;
+  text_position: string;
+  auto_approve: boolean;
   note: string;
   revise_note?: string;
   asset_ids: number[];
 };
 
 const running = new Set<number>();
+const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 
-export function createAndStartJob(input: NewJob): number {
+export function createJob(input: NewJob): number {
   const info = getDb()
     .prepare(
-      `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
+        text_mode, text_position, auto_approve, note, revise_note, asset_ids)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -37,41 +42,67 @@ export function createAndStartJob(input: NewJob): number {
       input.logo_mode,
       input.contact_mode,
       input.logo_asset_id,
+      input.text_mode,
+      input.text_position,
+      input.auto_approve ? 1 : 0,
       input.note,
       input.revise_note ?? "",
       JSON.stringify(input.asset_ids)
     );
   const id = Number(info.lastInsertRowid);
-  setImmediate(() => {
-    runJob(id).catch((e) => console.error("job", id, e));
-  });
+  const job = getJob(id)!;
+  if (job.kind === "full") schedule(id, (j, b) => runPlanStage(j, b, true));
+  else if (job.kind === "revise_image") schedule(id, runReviseImage);
+  else if (job.kind === "caption") schedule(id, runCaption);
   return id;
 }
 
-async function runJob(id: number) {
-  if (running.has(id)) return;
-  running.add(id);
-  try {
-    const job = getJob(id);
-    if (!job) return;
-    updateJob(id, { status: "running", step: "Hazırlanıyor" });
-    const business = getBusiness(job.business_id);
-    if (!business) throw new Error("İşletme bulunamadı.");
-    if (job.kind === "full") await runFull(job, business);
-    else if (job.kind === "revise_image") await runReviseImage(job, business);
-    else await runCaption(job, business);
-    updateJob(id, { status: "done", step: "Tamamlandı", finished_at: new Date().toISOString().replace("T", " ").slice(0, 19) });
-  } catch (e) {
-    const msg = (e as Error)?.name === "TimeoutError" ? "Yapay zekâ sağlayıcısı zamanında yanıt vermedi." : (e as Error).message;
-    updateJob(id, { status: "failed", error: msg, finished_at: new Date().toISOString().replace("T", " ").slice(0, 19) });
-  } finally {
-    running.delete(id);
-  }
+/** User approved (and possibly edited) the plan: generate the image. */
+export function approveJob(id: number, plan: Plan) {
+  updateJob(id, { plan, caption: plan.caption, hashtags: plan.hashtags, status: "queued", step: "Sırada", error: null });
+  schedule(id, runImageStage);
+}
+
+/** Write a new plan for a job that is waiting for approval. */
+export function replanJob(id: number, extraNote: string) {
+  updateJob(id, { status: "queued", step: "Sırada", revise_note: extraNote, error: null });
+  schedule(id, (j, b) => runPlanStage(j, b, false));
+}
+
+function schedule(id: number, fn: (job: Job, b: Business) => Promise<"done" | "awaiting">) {
+  setImmediate(async () => {
+    if (running.has(id)) return;
+    running.add(id);
+    try {
+      const job = getJob(id);
+      if (!job) return;
+      updateJob(id, { status: "running", step: "Hazırlanıyor" });
+      const b = getBusiness(job.business_id);
+      if (!b) throw new Error("İşletme bulunamadı.");
+      const result = await fn(job, b);
+      if (result === "awaiting") updateJob(id, { status: "awaiting", step: "Plan onay bekliyor" });
+      else updateJob(id, { status: "done", step: "Tamamlandı", finished_at: now() });
+    } catch (e) {
+      const msg = (e as Error)?.name === "TimeoutError" ? "Yapay zekâ sağlayıcısı zamanında yanıt vermedi." : (e as Error).message;
+      console.error("job", id, e);
+      updateJob(id, { status: "failed", error: msg, finished_at: now() });
+    } finally {
+      running.delete(id);
+    }
+  });
 }
 
 // ---------- helpers ----------
 
 const KIND_LABEL: Record<string, string> = { product: "Ürün görseli", model: "Model görseli", logo: "Logo" };
+const POSITION_EN: Record<string, string> = {
+  "sol-ust": "top-left corner",
+  "sag-ust": "top-right corner",
+  "sol-alt": "bottom-left corner",
+  "sag-alt": "bottom-right corner",
+  "orta-ust": "top-center area",
+};
+const ZONE_EN: Record<string, string> = { ust: "top third", orta: "middle third", alt: "bottom third" };
 
 function loadAssets(job: Job): Asset[] {
   return job.asset_ids.map((i) => getAsset(i)).filter((a): a is Asset => !!a && a.business_id === job.business_id);
@@ -87,16 +118,12 @@ function logoAsset(job: Job, b: Business): Asset | null {
 function positionLabel(p: string) {
   return LOGO_POSITIONS.find((x) => x.id === p)?.label.toLocaleLowerCase("tr") ?? "sağ üst";
 }
-const POSITION_EN: Record<string, string> = {
-  "sol-ust": "top-left corner",
-  "sag-ust": "top-right corner",
-  "sol-alt": "bottom-left corner",
-  "sag-alt": "bottom-right corner",
-  "orta-ust": "top-center area",
-};
+function zoneLabel(p: string) {
+  return TEXT_POSITIONS.find((x) => x.id === p)?.label.toLocaleLowerCase("tr") ?? "üst";
+}
 
 function businessBlock(b: Business) {
-  const lines = [
+  return [
     `Ad: ${b.name}`,
     b.sector && `Sektör: ${b.sector}`,
     b.description && `Hakkında: ${b.description}`,
@@ -107,10 +134,22 @@ function businessBlock(b: Business) {
     b.phone && `Telefon: ${b.phone}`,
     b.instagram && `Instagram: @${b.instagram.replace(/^@/, "")}`,
     b.website && `Web: ${b.website}`,
-    b.email && `E-posta: ${b.email}`,
-    b.address && `Adres: ${b.address}`,
-  ].filter(Boolean);
-  return lines.join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
+/** Static part first (system prompt + type + business) so providers can cache it. */
+function staticSystem(b: Business, contentType: string) {
+  const prompts = getPrompts();
+  const typePrompt = prompts.types[contentType as keyof typeof prompts.types] ?? "";
+  return `${prompts.system}
+
+İÇERİK TÜRÜ: ${contentTypeLabel(contentType)}
+${typePrompt}
+
+İŞLETME
+${businessBlock(b)}`;
 }
 
 export function parsePlan(text: string): Plan {
@@ -130,7 +169,7 @@ export function parsePlan(text: string): Plan {
     subtext: str(j.subtext),
     cta: str(j.cta),
     image_prompt: str(j.image_prompt),
-    caption: str(j.caption),
+    caption: stripHashtags(str(j.caption)),
     hashtags: normalizeHashtags(j.hashtags),
   };
   if (!plan.image_prompt && !plan.caption) throw new Error("Metin modeli boş plan döndürdü.");
@@ -152,194 +191,387 @@ function stripHashtags(caption: string) {
   return caption.replace(/(^|\s)#[^\s#]+/g, "$1").replace(/[ \t]+\n/g, "\n").trim();
 }
 
-async function textPlan(job: Job, b: Business, assets: Asset[], logo: Asset | null) {
+function words(s: string) {
+  return s.trim() ? s.trim().split(/\s+/).length : 0;
+}
+
+export function avoidTerms(avoid: string): string[] {
+  return avoid
+    .split(/[,;\n]/)
+    .map((x) => x.replace(/["'“”‘’]/g, "").replace(/\b(kelimesi|ifadesi|sözcüğü)\b/gi, "").trim().toLocaleLowerCase("tr"))
+    .filter((x) => x.length >= 3);
+}
+
+/** Cheap rule checks; any issue triggers a single text-only retry. */
+export function validatePlan(plan: Plan, b: Business, textMode: string): string[] {
+  const issues: string[] = [];
+  if (plan.hashtags.length !== 5) issues.push(`Tam 5 hashtag olmalı (şu an ${plan.hashtags.length}).`);
+  if (!plan.caption) issues.push("Açıklama (caption) boş.");
+  if (!plan.image_prompt) issues.push("image_prompt boş.");
+  if (textMode !== "none") {
+    if (!plan.headline) issues.push("Başlık (headline) boş.");
+    if (words(plan.headline) > 7) issues.push("Başlık en fazla 6 kelime olmalı.");
+    if (words(plan.subtext) > 16) issues.push("Destek metni en fazla 14 kelime olmalı.");
+    if (words(plan.cta) > 5) issues.push("CTA en fazla 4 kelime olmalı.");
+  }
+  const fields = { başlık: plan.headline, "destek metni": plan.subtext, cta: plan.cta, açıklama: plan.caption };
+  for (const term of avoidTerms(b.avoid)) {
+    for (const [name, val] of Object.entries(fields)) {
+      if (val.toLocaleLowerCase("tr").includes(term)) issues.push(`"${term}" ifadesi ${name} içinde geçiyor; kullanılmamalı.`);
+    }
+  }
+  return issues;
+}
+
+function feedbackBlock(b: Business, contentType: string): string {
+  type Row = { plan: string; caption: string };
+  const liked = getDb()
+    .prepare(
+      "SELECT plan, caption FROM jobs WHERE business_id = ? AND rating = 1 AND plan IS NOT NULL ORDER BY (content_type = ?) DESC, id DESC LIMIT 2"
+    )
+    .all(b.id, contentType) as Row[];
+  const disliked = getDb()
+    .prepare("SELECT plan, caption FROM jobs WHERE business_id = ? AND rating = -1 AND plan IS NOT NULL ORDER BY id DESC LIMIT 2")
+    .all(b.id) as Row[];
+  const lines: string[] = [];
+  if (liked.length) {
+    lines.push("BEĞENİLEN ÖRNEKLER (tarzını örnek al, kopyalama):");
+    for (const r of liked) {
+      const p = JSON.parse(r.plan) as Plan;
+      lines.push(`- Başlık: "${p.headline}" | Alt: "${p.subtext}" | CTA: "${p.cta}" | Açıklama başı: "${r.caption.slice(0, 160).replace(/\n+/g, " ")}"`);
+    }
+  }
+  if (disliked.length) {
+    lines.push("BEĞENİLMEYEN BAŞLIKLAR (bu tarzdan kaçın): " + disliked.map((r) => `"${(JSON.parse(r.plan) as Plan).headline}"`).join(", "));
+  }
+  return lines.join("\n");
+}
+
+function addCost(job: Job, extra: number) {
+  const cur = getJob(job.id)?.cost ?? 0;
+  updateJob(job.id, { cost: cur + extra });
+}
+
+// ---------- stage 1: plan (text only) ----------
+
+async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Promise<"done" | "awaiting"> {
   const ms = getModelSettings();
+  const gs = getGenSettings();
   if (!ms.textModel) throw new Error("Ayarlar'da metin modeli seçilmemiş.");
   const provider = getProvider(ms.textProviderId);
-  const prompts = getPrompts();
-  const typePrompt = prompts.types[job.content_type as keyof typeof prompts.types] ?? "";
+  const assets = loadAssets(job);
+  const logo = logoAsset(job, b);
   const asp = aspectInfo(job.aspect);
   const contacts = contactItems(b);
 
-  const refs = [...assets];
-  if (logo && job.logo_mode === "ai") refs.push(logo);
+  updateJob(job.id, { step: "İçerik planı hazırlanıyor" });
 
+  // Assets with a saved description go as text (cheap); others as small images.
+  const asImage = assets.filter((a) => gs.sendImages || !a.description.trim());
+  const refLines = assets.map((a, i) => {
+    const desc = a.description.trim() ? ` – ${a.description.trim()}` : "";
+    const sent = asImage.includes(a) ? ` (ekteki görsel ${asImage.indexOf(a) + 1})` : "";
+    return `${i + 1}. ${KIND_LABEL[a.kind] ?? a.kind}${desc}${sent}`;
+  });
+  if (logo && job.logo_mode === "ai") refLines.push(`${refLines.length + 1}. Logo (görsel modeline ayrıca verilecek)`);
+
+  const textLine =
+    job.text_mode === "system"
+      ? `Görsel üstü metinler (headline, subtext, cta) görsel üretildikten sonra SİSTEM tarafından görselin ${zoneLabel(job.text_position)} bölümüne eklenecek. image_prompt içinde görselde HİÇBİR yazı olmamasını ve ${zoneLabel(job.text_position)} bölümün sade/boş bırakılmasını iste.`
+      : job.text_mode === "none"
+        ? "Görselde hiçbir metin olmayacak. headline, subtext, cta boş bırakılabilir; image_prompt'ta yazı olmamasını belirt."
+        : "Görsel üstü metinleri görsel modeli yazacak; image_prompt'ta metinlerin yerleşimini ve tipografisini tarif et.";
   const logoLine =
     job.logo_mode === "overlay" && logo
-      ? `Logo, görsel üretildikten sonra sistem tarafından ${positionLabel(b.logo_position)} köşeye eklenecek. O alanı sade bırak; image_prompt içinde logo çizdirme.`
+      ? `Logo sonradan sistem tarafından ${positionLabel(b.logo_position)} köşeye eklenecek; o alanı sade bırak, logo çizdirme.`
       : job.logo_mode === "ai" && logo
-        ? "Logo referans görsel olarak verildi; tasarıma aslına sadık şekilde yerleştirilmeli (image_prompt'ta belirt)."
-        : "Logo kullanılmayacak; görselde hiçbir logo veya marka işareti olmamalı.";
+        ? "Logo görsel modeline referans olarak verilecek; tasarıma aslına sadık yerleştirilmeli."
+        : "Logo yok; hiçbir logo veya marka işareti çizdirme.";
   const contactLine =
     job.contact_mode === "overlay" && contacts.length
-      ? "İletişim bilgileri görselin en altına sistem tarafından ince bir şerit olarak eklenecek. Görselin alt %7'lik kısmını sade bırak, oraya metin koyma."
+      ? "İletişim bilgileri en alta sistem tarafından ince şerit olarak eklenecek; alt %7'yi sade bırak."
       : job.contact_mode === "ai" && contacts.length
-        ? `Şu iletişim bilgileri görselde küçük ve okunaklı yazılmalı: ${contacts.join(" | ")}`
+        ? `Şu iletişim bilgileri görselde küçük ve okunaklı yer almalı: ${contacts.join(" | ")}`
         : "İletişim bilgisi görselde yer almayacak.";
 
+  const feedback = feedbackBlock(b, job.content_type);
   const user = [
-    "İŞLETME",
-    businessBlock(b),
-    "",
-    `İÇERİK TÜRÜ: ${contentTypeLabel(job.content_type)}`,
-    `Tür yönergesi: ${typePrompt}`,
-    `GÖRSEL BOYUTU: ${asp.id} (${asp.w}x${asp.h} piksel)`,
+    `GÖRSEL BOYUTU: ${asp.id} (${asp.w}x${asp.h})`,
+    `METİN: ${textLine}`,
     `LOGO: ${logoLine}`,
     `İLETİŞİM: ${contactLine}`,
+    refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "REFERANS YOK: Tasarımı tamamen sen kurgula.",
+    feedback,
     `KULLANICI NOTU: ${job.note.trim() || "(yok)"}`,
-    "",
-    refs.length
-      ? "REFERANS GÖRSELLER (ekteki sırayla):\n" + refs.map((a, i) => `${i + 1}. ${KIND_LABEL[a.kind] ?? a.kind}`).join("\n")
-      : "REFERANS GÖRSEL YOK: Tasarımı tamamen sen kurgula.",
-  ].join("\n");
+    job.revise_note.trim() ? `PLAN İÇİN EK İSTEK: ${job.revise_note.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join("\n\n");
 
-  const images = await Promise.all(refs.map((a) => toDataUrl(a.file, 1024)));
-  const { text, cost } = await chatText({ provider, model: ms.textModel, system: prompts.system, user, images });
-  const plan = parsePlan(text);
-  plan.caption = stripHashtags(plan.caption);
-  return { plan, cost, refs, model: ms.textModel };
+  const images = await Promise.all(asImage.map((a) => toDataUrl(a.file, 768)));
+  const system = staticSystem(b, job.content_type);
+  const call = (u: string) =>
+    chatText({ provider, model: ms.textModel, system, user: u, images, json: true, reasoning: gs.reasoning, maxTokens: 2500 });
+
+  let { text, cost } = await call(user);
+  let plan = parsePlan(text);
+  const issues = validatePlan(plan, b, job.text_mode);
+  if (issues.length) {
+    updateJob(job.id, { step: "Plan kurallara göre düzeltiliyor" });
+    const retry = await call(`${user}\n\nÖNCEKİ YANITIN:\n${JSON.stringify(plan)}\n\nDÜZELTİLMESİ GEREKENLER:\n- ${issues.join("\n- ")}\nTüm alanları düzeltilmiş haliyle yeniden ver.`);
+    cost += retry.cost;
+    try {
+      plan = parsePlan(retry.text);
+    } catch {
+      /* keep the first plan */
+    }
+  }
+  updateJob(job.id, { plan, caption: plan.caption, hashtags: plan.hashtags, text_model: ms.textModel, revise_note: "" });
+  addCost(job, cost);
+
+  if (continueIfAuto && job.auto_approve) {
+    return runImageStage(getJob(job.id)!, b);
+  }
+  return "awaiting";
+}
+
+// ---------- stage 2: image ----------
+
+function overlayTextFor(job: Job, plan: Plan, b: Business): OverlayText | null {
+  if (job.text_mode !== "system") return null;
+  return {
+    headline: plan.headline,
+    subtext: plan.subtext,
+    cta: plan.cta,
+    position: job.text_position,
+    fontId: b.font,
+    accent: b.colors[0],
+  };
 }
 
 function imagePrompt(plan: Plan, job: Job, b: Business, refs: Asset[], contacts: string[], logo: Asset | null) {
   const lines: string[] = [plan.image_prompt, ""];
-  const texts: string[] = [];
-  if (plan.headline) texts.push(`- Headline: "${plan.headline}"`);
-  if (plan.subtext) texts.push(`- Supporting text: "${plan.subtext}"`);
-  if (plan.cta) texts.push(`- Call to action: "${plan.cta}"`);
-  if (job.contact_mode === "ai" && contacts.length) texts.push(`- Contact line (small, legible): "${contacts.join("  •  ")}"`);
-  if (texts.length) {
-    lines.push(
-      "Render ONLY the following text on the image, in Turkish, spelled exactly as given (keep every Turkish character: ç ğ ı İ ö ş ü). Do not add any other words, letters or fake text:",
-      ...texts,
-      ""
-    );
+  if (job.text_mode === "ai") {
+    const texts: string[] = [];
+    if (plan.headline) texts.push(`- Headline: "${plan.headline}"`);
+    if (plan.subtext) texts.push(`- Supporting text: "${plan.subtext}"`);
+    if (plan.cta) texts.push(`- Call to action: "${plan.cta}"`);
+    if (job.contact_mode === "ai" && contacts.length) texts.push(`- Contact line (small, legible): "${contacts.join("  •  ")}"`);
+    if (texts.length)
+      lines.push(
+        "Render ONLY the following text, in Turkish, spelled exactly as given (keep ç ğ ı İ ö ş ü). No other words, letters or fake text:",
+        ...texts,
+        ""
+      );
   } else {
-    lines.push("Do not render any text on the image.", "");
+    lines.push("Do NOT render any text, letters, numbers, words or watermarks anywhere in the image.");
+    if (job.text_mode === "system")
+      lines.push(`Keep the ${ZONE_EN[job.text_position] ?? "top third"} of the image calm and uncluttered (simple or softly blurred background, no products or objects there) – headline text will be placed there later.`);
+    if (job.contact_mode === "ai" && contacts.length)
+      lines.push(`Exception: add one small, legible contact line exactly as: "${contacts.join("  •  ")}"`);
+    lines.push("");
   }
   if (refs.length) {
     lines.push("Reference images (in attached order):");
     refs.forEach((a, i) => {
-      if (a.kind === "product")
-        lines.push(`- Image ${i + 1}: the product. Keep it exactly identical (shape, color, pattern, label, proportions).`);
+      if (a.kind === "product") lines.push(`- Image ${i + 1}: the product. Keep it exactly identical (shape, color, pattern, label, proportions).`);
       else if (a.kind === "model") lines.push(`- Image ${i + 1}: the model. Preserve the person's face and identity exactly.`);
-      else if (a.kind === "logo")
-        lines.push(`- Image ${i + 1}: the brand logo. Place it as provided; do not redraw, distort or change it.`);
+      else if (a.kind === "logo") lines.push(`- Image ${i + 1}: the brand logo. Place it as provided; do not redraw or alter it.`);
     });
     lines.push("");
   }
-  if (job.logo_mode === "overlay" && logo)
-    lines.push(`Keep the ${POSITION_EN[b.logo_position] ?? "top-right corner"} clean and empty; do not draw any logo.`);
+  if (job.logo_mode === "overlay" && logo) lines.push(`Keep the ${POSITION_EN[b.logo_position] ?? "top-right corner"} clean; do not draw any logo.`);
   if (job.logo_mode === "none" || !logo) lines.push("Do not draw any logo, watermark or brand mark.");
   if (job.contact_mode === "overlay" && contacts.length) lines.push("Keep the bottom 7% of the image simple, with no text.");
-  if (b.colors.length) lines.push(`Brand colors to use: ${b.colors.join(", ")}.`);
+  if (b.colors.length) lines.push(`Brand colors: ${b.colors.join(", ")}.`);
   lines.push(`Aspect ratio ${job.aspect}. High-end, professional Instagram/Facebook design. Sharp, high quality.`);
   return lines.join("\n");
 }
 
-async function renderImage(job: Job, b: Business, prompt: string, refs: Asset[], extraRefs: string[] = []) {
+async function renderImage(job: Job, prompt: string, refs: Asset[], extraRefs: string[] = []) {
   const ms = getModelSettings();
+  const gs = getGenSettings();
   if (!ms.imageModel) throw new Error("Ayarlar'da görsel modeli seçilmemiş.");
   const provider = getProvider(ms.imageProviderId);
   const images = [...extraRefs, ...(await Promise.all(refs.map((a) => toDataUrl(a.file, 1536))))];
-  const { image, cost } = await generateImage({ provider, model: ms.imageModel, prompt, images, aspect: job.aspect });
+  const { image, cost } = await generateImage({ provider, model: ms.imageModel, prompt, images, aspect: job.aspect, imageSize: gs.imageSize });
   return { image, cost, model: ms.imageModel };
 }
 
-async function finalize(job: Job, b: Business, raw: Buffer, logo: Asset | null) {
-  const contacts = contactItems(b);
+async function finalize(job: Job, b: Business, raw: Buffer, plan: Plan, rawFileExisting?: string | null) {
+  const logo = logoAsset(job, b);
   const final = await composeFinal({
     raw,
     aspect: job.aspect,
     logo: job.logo_mode === "overlay" && logo ? readDataFile(logo.file) : null,
     logoPosition: b.logo_position as LogoPosition,
-    contact: job.contact_mode === "overlay" ? contacts : [],
+    contact: job.contact_mode === "overlay" ? contactItems(b) : [],
     barColor: b.colors[0],
+    fontId: b.font,
+    text: overlayTextFor(job, plan, b),
   });
-  const rawFile = await saveOutput(raw, "-raw");
+  const rawFile = rawFileExisting ?? (await saveOutput(raw, "-raw"));
   const outFile = await saveOutput(final);
   return { rawFile, outFile };
 }
 
-// ---------- job kinds ----------
-
-async function runFull(job: Job, b: Business) {
+async function runImageStage(job: Job, b: Business): Promise<"done"> {
+  const plan = job.plan;
+  if (!plan) throw new Error("Plan bulunamadı.");
   const assets = loadAssets(job);
   const logo = logoAsset(job, b);
-  updateJob(job.id, { step: "İçerik planı ve metinler hazırlanıyor" });
-  const t = await textPlan(job, b, assets, logo);
-  updateJob(job.id, {
-    plan: t.plan,
-    caption: t.plan.caption,
-    hashtags: t.plan.hashtags,
-    cost: t.cost,
-    text_model: t.model,
-    step: "Görsel üretiliyor",
-  });
-  const prompt = imagePrompt(t.plan, job, b, t.refs, contactItems(b), logo);
-  const img = await renderImage(job, b, prompt, t.refs);
-  updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model, cost: t.cost + img.cost });
-  const files = await finalize(job, b, img.image, logo);
-  updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
-}
-
-async function runReviseImage(job: Job, b: Business) {
-  const parent = job.parent_id ? getJob(job.parent_id) : null;
-  if (!parent?.raw_file || !parent.plan) throw new Error("Revize edilecek içerik bulunamadı.");
-  const logo = logoAsset(job, b);
-  updateJob(job.id, { plan: parent.plan, caption: parent.caption, hashtags: parent.hashtags, text_model: parent.text_model, step: "Görsel revize ediliyor" });
-  const assets = loadAssets(job);
   const refs = [...assets];
   if (logo && job.logo_mode === "ai") refs.push(logo);
+  updateJob(job.id, { step: "Görsel üretiliyor" });
+  const img = await renderImage(job, imagePrompt(plan, job, b, refs, contactItems(b), logo), refs);
+  addCost(job, img.cost);
+  updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model });
+  const files = await finalize(job, b, img.image, plan);
+  updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
+  return "done";
+}
+
+// ---------- follow-ups ----------
+
+async function runReviseImage(job: Job, b: Business): Promise<"done"> {
+  const parent = job.parent_id ? getJob(job.parent_id) : null;
+  if (!parent?.raw_file || !parent.plan) throw new Error("Revize edilecek içerik bulunamadı.");
+  updateJob(job.id, { plan: parent.plan, caption: parent.caption, hashtags: parent.hashtags, text_model: parent.text_model, step: "Görsel revize ediliyor" });
+  // Cheaper: previous image + product images only (the model/logo are already in the previous image).
+  const refs = loadAssets(job).filter((a) => a.kind === "product");
   const prompt = [
     "Image 1 is an existing social media design. Edit it according to this revision request (written in Turkish):",
     `"${job.revise_note}"`,
-    "Keep everything that the request does not mention exactly the same: layout, product, model, colors, and all Turkish text with exact spelling.",
-    refs.length ? "The following images are the original references (product/model/logo) for accuracy." : "",
+    "Keep everything the request does not mention exactly the same: layout, product, model, colors" + (job.text_mode === "ai" ? ", and all Turkish text with exact spelling." : ". Do not add any text."),
+    refs.length ? "The following images show the original product for accuracy." : "",
     `Aspect ratio ${job.aspect}.`,
   ]
     .filter(Boolean)
     .join("\n");
-  const parentRaw = `data:image/png;base64,${readDataFile(parent.raw_file).toString("base64")}`;
-  const img = await renderImage(job, b, prompt, refs, [parentRaw]);
+  const parentRaw = await toDataUrl(parent.raw_file, 1536);
+  const img = await renderImage(job, prompt, refs, [parentRaw]);
   updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model, cost: img.cost });
-  const files = await finalize(job, b, img.image, logo);
+  const files = await finalize(job, b, img.image, parent.plan);
   updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
+  return "done";
 }
 
-async function runCaption(job: Job, b: Business) {
+async function runCaption(job: Job, b: Business): Promise<"done"> {
   const parent = job.parent_id ? getJob(job.parent_id) : null;
   if (!parent?.output_file || !parent.plan) throw new Error("Açıklaması yenilenecek içerik bulunamadı.");
   updateJob(job.id, { step: "Açıklama yeniden yazılıyor", output_file: parent.output_file, raw_file: parent.raw_file, image_model: parent.image_model });
   const ms = getModelSettings();
+  const gs = getGenSettings();
   if (!ms.textModel) throw new Error("Ayarlar'da metin modeli seçilmemiş.");
   const provider = getProvider(ms.textProviderId);
-  const prompts = getPrompts();
-  const system = `${prompts.system}
-
-ÖZEL GÖREV: Görsel zaten hazır (ekte). Yalnızca yeni bir gönderi açıklaması ve 5 hashtag yaz. Önceki açıklamadan farklı olsun. headline, subtext, cta ve image_prompt alanlarını mevcut değerlerle aynen döndür.`;
+  const system = staticSystem(b, parent.content_type);
+  // Text only: the plan already describes the image, no need to send it again.
   const user = [
-    "İŞLETME",
-    businessBlock(b),
-    "",
-    `İÇERİK TÜRÜ: ${contentTypeLabel(parent.content_type)}`,
-    `Tür yönergesi: ${prompts.types[parent.content_type as keyof typeof prompts.types] ?? ""}`,
+    "GÖREV: Görsel hazır. Yalnızca yeni bir caption ve 5 hashtag yaz; öncekinden farklı olsun. headline, subtext, cta ve image_prompt alanlarını aynen döndür.",
+    `MEVCUT PLAN: ${JSON.stringify({ ...parent.plan, caption: parent.caption, hashtags: parent.hashtags })}`,
     `KULLANICI NOTU: ${parent.note.trim() || "(yok)"}`,
     job.revise_note.trim() ? `AÇIKLAMA İÇİN EK İSTEK: ${job.revise_note.trim()}` : "",
-    "",
-    `MEVCUT PLAN: ${JSON.stringify({ ...parent.plan, caption: parent.caption, hashtags: parent.hashtags })}`,
   ]
-    .filter((x) => x !== "")
-    .join("\n");
-  const image = await toDataUrl(parent.output_file, 1024);
-  const { text, cost } = await chatText({ provider, model: ms.textModel, system, user, images: [image] });
-  const plan = parsePlan(text);
-  const caption = stripHashtags(plan.caption);
+    .filter(Boolean)
+    .join("\n\n");
+  const call = (u: string) => chatText({ provider, model: ms.textModel, system, user: u, images: [], json: true, reasoning: gs.reasoning, maxTokens: 2000 });
+  let { text, cost } = await call(user);
+  let plan = parsePlan(text);
+  const issues = validatePlan({ ...parent.plan, caption: plan.caption, hashtags: plan.hashtags }, b, "none");
+  if (issues.length) {
+    const r = await call(`${user}\n\nDÜZELTİLMESİ GEREKENLER:\n- ${issues.join("\n- ")}`);
+    cost += r.cost;
+    try {
+      plan = parsePlan(r.text);
+    } catch {}
+  }
   updateJob(job.id, {
-    plan: { ...parent.plan, caption, hashtags: plan.hashtags },
-    caption,
+    plan: { ...parent.plan, caption: plan.caption, hashtags: plan.hashtags },
+    caption: plan.caption,
     hashtags: plan.hashtags,
     cost,
     text_model: ms.textModel,
   });
+  return "done";
 }
 
+/** Re-stamp edited text on the same AI image – no AI call, no cost. */
+export async function retextJob(parentId: number, t: { headline: string; subtext: string; cta: string; position?: string }): Promise<number> {
+  const parent = getJob(parentId);
+  if (!parent || parent.status !== "done" || !parent.raw_file || !parent.plan) throw new Error("Tamamlanmış içerik bulunamadı.");
+  if (parent.text_mode !== "system") throw new Error("Bu içerikte metni yapay zekâ yazdığı için ücretsiz düzenleme yapılamaz; revize kullanın.");
+  const b = getBusiness(parent.business_id);
+  if (!b) throw new Error("İşletme bulunamadı.");
+  const position = TEXT_POSITIONS.some((p) => p.id === t.position) ? t.position! : parent.text_position;
+  const plan: Plan = { ...parent.plan, headline: t.headline.trim(), subtext: t.subtext.trim(), cta: t.cta.trim() };
+  const info = getDb()
+    .prepare(
+      `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
+        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file)
+       VALUES (?, 'retext', ?, 'running', 'Metin basılıyor', ?, ?, ?, ?, ?, 'system', ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      parent.business_id,
+      parent.id,
+      parent.content_type,
+      parent.aspect,
+      parent.logo_mode,
+      parent.contact_mode,
+      parent.logo_asset_id,
+      position,
+      parent.note,
+      JSON.stringify(parent.asset_ids),
+      JSON.stringify(plan),
+      parent.caption,
+      JSON.stringify(parent.hashtags),
+      parent.text_model,
+      parent.image_model,
+      parent.raw_file
+    );
+  const id = Number(info.lastInsertRowid);
+  try {
+    const job = getJob(id)!;
+    const files = await finalize(job, b, readDataFile(parent.raw_file), plan, parent.raw_file);
+    updateJob(id, { output_file: files.outFile, status: "done", step: "Tamamlandı", finished_at: now() });
+  } catch (e) {
+    updateJob(id, { status: "failed", error: (e as Error).message, finished_at: now() });
+  }
+  return id;
+}
+
+// ---------- asset analysis ----------
+
+const ANALYZE_PROMPT = `Sosyal medya tasarımcısına ürün görsellerini tarif eden bir asistansın.
+Görseldeki ürünü (model görseliyse kıyafeti, duruşu ve stili) Türkçe olarak en fazla 2 cümle ve 40 kelimeyle tanımla:
+ürün türü, renk, malzeme/doku, desen ve öne çıkan detaylar. Kişinin yaşı, etnik kökeni gibi kişisel özelliklerini yazma.
+Yalnızca tanımı yaz.`;
+
+export function analyzeAssets(ids: number[]) {
+  const ms = getModelSettings();
+  if (!ms.textModel || !ms.textProviderId) return;
+  for (const id of ids) getDb().prepare("UPDATE assets SET analysis_status='pending' WHERE id = ?").run(id);
+  setImmediate(async () => {
+    for (const id of ids) {
+      try {
+        const a = getAsset(id);
+        if (!a) continue;
+        const provider = getProvider(ms.textProviderId);
+        const { text, cost } = await chatText({
+          provider,
+          model: ms.textModel,
+          system: ANALYZE_PROMPT,
+          user: `Bu ${a.kind === "model" ? "model" : "ürün"} görselini tanımla.`,
+          images: [await toDataUrl(a.file, 768)],
+          reasoning: "low",
+          maxTokens: 600,
+        });
+        const desc = text.replace(/\s+/g, " ").trim().slice(0, 400);
+        getDb().prepare("UPDATE assets SET description = ?, analysis_status = ? WHERE id = ?").run(desc, desc ? "done" : "failed", id);
+        setSetting("cost.analysis", String(Number(getSetting("cost.analysis") ?? 0) + cost));
+      } catch (e) {
+        console.error("analyze", id, e);
+        getDb().prepare("UPDATE assets SET analysis_status='failed' WHERE id = ?").run(id);
+      }
+    }
+  });
+}

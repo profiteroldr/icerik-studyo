@@ -16,6 +16,7 @@ export type Business = {
   avoid: string;
   logo_asset_id: number | null;
   logo_position: string;
+  font: string;
   created_at: string;
   updated_at: string;
 };
@@ -28,6 +29,8 @@ export type Asset = {
   original_name: string;
   width: number;
   height: number;
+  description: string;
+  analysis_status: string;
   created_at: string;
 };
 
@@ -36,15 +39,19 @@ export type Plan = { headline: string; subtext: string; cta: string; image_promp
 export type Job = {
   id: number;
   business_id: number;
-  kind: "full" | "revise_image" | "caption";
+  kind: "full" | "revise_image" | "caption" | "retext";
   parent_id: number | null;
-  status: "queued" | "running" | "done" | "failed";
+  status: "queued" | "running" | "awaiting" | "done" | "failed";
   step: string;
   content_type: string;
   aspect: string;
   logo_mode: string;
   contact_mode: string;
   logo_asset_id: number | null;
+  text_mode: string;
+  text_position: string;
+  rating: number | null;
+  auto_approve: number;
   note: string;
   revise_note: string;
   asset_ids: number[];

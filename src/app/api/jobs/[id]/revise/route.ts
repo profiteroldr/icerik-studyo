@@ -1,6 +1,6 @@
 import { HttpError, intParam, json, route } from "@/lib/http";
 import { getJob } from "@/lib/repo";
-import { createAndStartJob } from "@/lib/jobs";
+import { createJob } from "@/lib/jobs";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,7 +10,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
   const { note } = await req.json();
   const n = String(note ?? "").trim();
   if (!n) throw new HttpError(400, "Revizyon notu yazın.");
-  const id = createAndStartJob({
+  const id = createJob({
     business_id: parent.business_id,
     kind: "revise_image",
     parent_id: parent.id,
@@ -19,6 +19,9 @@ export const POST = route<Ctx>(async (req, { params }) => {
     logo_mode: parent.logo_mode,
     contact_mode: parent.contact_mode,
     logo_asset_id: parent.logo_asset_id,
+    text_mode: parent.text_mode,
+    text_position: parent.text_position,
+    auto_approve: true,
     note: parent.note,
     revise_note: n.slice(0, 2000),
     asset_ids: parent.asset_ids,

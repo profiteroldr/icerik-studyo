@@ -88,6 +88,16 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX idx_jobs_business ON jobs(business_id, created_at);
   `,
+  // v2
+  `
+  ALTER TABLE assets ADD COLUMN description TEXT NOT NULL DEFAULT '';
+  ALTER TABLE assets ADD COLUMN analysis_status TEXT NOT NULL DEFAULT '';
+  ALTER TABLE businesses ADD COLUMN font TEXT NOT NULL DEFAULT 'montserrat';
+  ALTER TABLE jobs ADD COLUMN text_mode TEXT NOT NULL DEFAULT 'ai';
+  ALTER TABLE jobs ADD COLUMN text_position TEXT NOT NULL DEFAULT 'ust';
+  ALTER TABLE jobs ADD COLUMN rating INTEGER;
+  ALTER TABLE jobs ADD COLUMN auto_approve INTEGER NOT NULL DEFAULT 1;
+  `,
 ];
 
 function migrate(db: Database.Database) {
@@ -116,6 +126,7 @@ function open(): Database.Database {
   db.prepare(
     "UPDATE jobs SET status='failed', error='Sunucu yeniden başlatıldığı için iş yarıda kaldı.', finished_at=datetime('now') WHERE status IN ('queued','running')"
   ).run();
+  db.prepare("UPDATE assets SET analysis_status='failed' WHERE analysis_status='pending'").run();
   return db;
 }
 

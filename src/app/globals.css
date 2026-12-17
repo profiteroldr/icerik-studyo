@@ -154,3 +154,15 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); box-sha
 .providers td, .providers th { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
 .providers th { color: var(--muted); font-weight: 600; font-size: 12px; }
 code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+
+/* v2 */
+.btn.liked { background: var(--ok-soft); border-color: var(--ok); }
+.btn.disliked { background: var(--danger-soft); border-color: var(--danger); }
+input.warn { border-color: #d97706; }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.check input { width: 16px; height: 16px; }
+.thumb .state { position: absolute; left: 4px; top: 4px; font-size: 10px; padding: 1px 6px; border-radius: 999px; background: rgba(0,0,0,.6); color: #fff; }
+.asset-edit { display: grid; grid-template-columns: 120px 1fr; gap: 14px; margin-top: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: #fafbfc; }
+.asset-edit img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; }
+.fontprev { font-size: 22px; line-height: 1.2; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.badge.awaiting { background: var(--warn-soft); color: #7a5300; }

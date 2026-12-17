@@ -1,9 +1,28 @@
-# İçerik Üretim v1
+# İçerik Üretim v2
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v1` (sonraki fazlar `v2`, `v3` … olarak yeni depolarda)
+Depo: `icerik-uretim-v2` (önceki faz: `icerik-uretim-v1`)
+
+---
+
+## v2'de neler değişti?
+
+Amaç: daha az token, daha az boşa giden görsel, daha sağlıklı sonuç.
+
+| # | Yenilik | Kazanç |
+|---|---|---|
+| 1 | **Plan onayı** – önce metin planı gelir (≈1 sentin altında), düzenle/onayla, sonra görsel üretilir. İstenirse “Planı görmeden doğrudan üret”. | Yanlış başlıkla görsel üretilmez |
+| 2 | **Görsel analizi** – ürün/model görseli yüklenince yapay zekâ bir kez kısa tanım yazar; düzenlenebilir. Metin modeline görsel yerine bu tanım gider. | Metin modeli girdisi büyük ölçüde azalır |
+| 3 | **Metni sistem bassın** (varsayılan) – görsel yazısız üretilir; başlık/alt metin/CTA marka yazı tipi ve rengiyle hatasız basılır. Konum: üst/orta/alt. | Türkçe yazım hatası sıfır |
+| 4 | **Metni ücretsiz yeniden bas** – sistem basan içeriklerde başlığı/konumu değiştir, yapay zekâya gitmeden yeni görsel. | $0 |
+| 5 | **Kural kontrolü** – 5 hashtag, başlık uzunluğu, “kullanılmayacaklar” listesi otomatik denetlenir; ihlalde yalnızca metin bir kez düzeltilir. | Görsel tekrarı yok |
+| 6 | **Yapılandırılmış çıktı (JSON şema)**, düşük düşünme seviyesi, çıktı sınırı; desteklemeyen modelde otomatik geri düşüş. | Daha az token, hatasız JSON |
+| 7 | **Önbellek dostu istem** – sabit kısım (talimat + içerik türü + işletme) başta, değişen kısım sonda. | Önbellek indirimi |
+| 8 | **Ucuz takip işlemleri** – açıklama yenileme görselsiz; revize yalnızca önceki görsel + ürün görselleriyle. | Daha az token |
+| 9 | **👍 / 👎 beğeni** – beğenilen 2 içerik örnek, beğenilmeyen başlıklar kaçınılacak tarz olarak modele verilir. | İsabet zamanla artar |
+| 10 | **Yazı tipleri** (8 set, Türkçe uyumlu, işletme bazında) ve **2K çözünürlük** seçeneği. | Daha profesyonel çıktı |
 
 ---
 
@@ -20,6 +39,7 @@ Depo: `icerik-uretim-v1` (sonraki fazlar `v2`, `v3` … olarak yeni depolarda)
 - İşletme seç → ürün ve model görsellerini seç/yükle → içerik türü → not → boyut → **İçerik Üret**
 - İçerik türleri: Reklam, Tanıtım, Bilgi, Kampanya / İndirim, Özel Gün
 - Boyutlar: 3:4 (varsayılan, 1080×1440), 4:5 (1080×1350), 1:1 (1080×1080), 9:16 (1080×1920)
+- Görsel üstü metin: **Sistem bassın** (önerilen) / Yapay zekâ yazsın / Metin olmasın
 - Logo ve iletişim bilgisi için ayrı ayrı seçenek:
   - **Sistem üstüne yerleştirsin** – yapay zekâ çizmez, sistem hatasız şekilde basar (önerilen)
   - **Yapay zekâ tasarıma işlesin**
@@ -48,16 +68,20 @@ Depo: `icerik-uretim-v1` (sonraki fazlar `v2`, `v3` … olarak yeni depolarda)
 ## Nasıl çalışır?
 
 ```
-1) Metin modeli (görsel okuyabilen, ör. Gemini Flash)
-   işletme bilgisi + içerik türü + not + referans görseller
-   → JSON: başlık, destek metni, CTA, İngilizce görsel talimatı, açıklama, 5 hashtag
+1) Plan (metin modeli – ucuz)
+   [sabit] talimat + içerik türü + işletme   ← önbelleğe alınır
+   [değişen] boyut, metin/logo/iletişim modu, görsel tanımları, beğeni örnekleri, not
+   → JSON şema: başlık, destek metni, CTA, İngilizce görsel talimatı, açıklama, 5 hashtag
+   → kural kontrolü; ihlal varsa yalnızca metin 1 kez düzeltilir
 
-2) Görsel modeli (ör. Nano Banana Pro)
-   görsel talimatı + birebir yazılacak Türkçe metinler + referans görseller + oran
-   → ham görsel
+2) Onay (isteğe bağlı) – plan düzenlenir
 
-3) Son işlem (sharp)
-   tam piksel ölçüsüne getirme + (seçildiyse) logo ve iletişim şeridi basma
+3) Görsel modeli
+   görsel talimatı + referans görseller + oran (+2K)
+   “Sistem bassın” modunda yazısız görsel istenir
+
+4) Son işlem (sharp)
+   tam piksel ölçüsü + metin (marka yazı tipi) + logo + iletişim şeridi
 ```
 
 Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca istenen değişiklik yapılır.
@@ -77,8 +101,9 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v1/
+icerik-uretim-v2/
 ├─ Dockerfile
+├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi
 ├─ src/
 │  ├─ app/
@@ -91,7 +116,8 @@ icerik-uretim-v1/
 │     ├─ crypto.ts              # şifreleme, şifre hash
 │     ├─ providers.ts           # OpenRouter / Google / OpenAI uyumlu istemci
 │     ├─ jobs.ts                # üretim hattı (iş kuyruğu)
-│     ├─ overlay.ts             # logo + iletişim şeridi basma
+│     ├─ overlay.ts             # metin + logo + iletişim şeridi basma
+│     ├─ fonts.ts               # yazı tipi setleri
 │     ├─ content.ts             # içerik türleri, boyutlar, varsayılan istemler
 │     └─ backup.ts              # yedekleme / geri yükleme
 └─ test/mock-openrouter.mjs     # yerel test için sahte OpenRouter/Google sunucusu
@@ -140,6 +166,10 @@ Model kimlikleri zamanla değişebilir; Ayarlar’daki liste sağlayıcıdan can
 
 ---
 
-## Kapsam dışı (v1)
+## Kapsam dışı
 
 Carousel, çoklu kullanıcı, doğrudan Instagram/Facebook’a paylaşım.
+
+## Lisanslar
+
+`fonts/` klasöründeki yazı tipleri SIL Open Font License 1.1 ile dağıtılır (lisans metinleri aynı klasörde).

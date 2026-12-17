@@ -1,12 +1,13 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { CONTENT_TYPES, PROVIDER_TYPES } from "@/lib/content";
+import { CONTENT_TYPES, IMAGE_SIZES, PROVIDER_TYPES, REASONING_LEVELS } from "@/lib/content";
 
 type Provider = { id: number; name: string; type: string; base_url: string; key_masked: string };
 type ModelInfo = { id: string; name: string; price?: string };
 type Settings = {
   models: { textProviderId: number | null; textModel: string; imageProviderId: number | null; imageModel: string };
+  gen: { reasoning: string; sendImages: boolean; imageSize: string };
   prompts: { system: string; types: Record<string, string> };
   defaults: { system: string; types: Record<string, string> };
 };
@@ -237,6 +238,50 @@ function Models({ providers, settings, reload }: { providers: Provider[]; settin
   );
 }
 
+// ---------------- generation ----------------
+
+function GenSettingsCard({ settings, reload }: { settings: Settings; reload: () => void }) {
+  const [g, setG] = useState(settings.gen);
+  const [msg, setMsg] = useState<Msg>(null);
+  useEffect(() => setG(settings.gen), [settings.gen]);
+  async function save() {
+    try {
+      await api("/api/settings", { method: "PUT", body: { gen: g } });
+      setMsg({ t: "ok", m: "Üretim ayarları kaydedildi." });
+      reload();
+    } catch (e) {
+      setMsg({ t: "err", m: (e as Error).message });
+    }
+  }
+  return (
+    <div className="card stack">
+      <h2>Üretim ayarları</h2>
+      <div className="grid2">
+        <label className="field">
+          <span>Metin modeli düşünme seviyesi</span>
+          <select value={g.reasoning} onChange={(e) => setG({ ...g, reasoning: e.target.value })}>
+            {REASONING_LEVELS.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          <span>Görsel çözünürlüğü</span>
+          <select value={g.imageSize} onChange={(e) => setG({ ...g, imageSize: e.target.value })}>
+            {IMAGE_SIZES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <label className="check">
+        <input type="checkbox" checked={g.sendImages} onChange={(e) => setG({ ...g, sendImages: e.target.checked })} />
+        Tanımı olan görselleri de metin modeline gönder (daha pahalı; tanımlar yetersiz kalırsa aç)
+      </label>
+      <div className="row">
+        <button className="btn primary" onClick={save}>Kaydet</button>
+        <Note msg={msg} />
+      </div>
+    </div>
+  );
+}
+
 // ---------------- prompts ----------------
 
 function Prompts({ settings, reload }: { settings: Settings; reload: () => void }) {
@@ -372,6 +417,7 @@ export default function SettingsView() {
       <h1>Ayarlar</h1>
       <Providers providers={providers} reload={reload} />
       <Models providers={providers} settings={settings} reload={reload} />
+      <GenSettingsCard settings={settings} reload={reload} />
       <Prompts settings={settings} reload={reload} />
       <Account />
       <Backup />
