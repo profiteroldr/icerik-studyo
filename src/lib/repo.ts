@@ -17,9 +17,21 @@ export type Business = {
   logo_asset_id: number | null;
   logo_position: string;
   font: string;
+  defaults: BusinessDefaults;
   created_at: string;
   updated_at: string;
 };
+
+export type BusinessDefaults = Partial<{
+  content_type: string;
+  aspect: string;
+  text_mode: string;
+  text_position: string;
+  logo_mode: string;
+  contact_mode: string;
+  profile_id: number | null;
+  auto_approve: boolean;
+}>;
 
 export type Asset = {
   id: number;
@@ -52,6 +64,8 @@ export type Job = {
   text_position: string;
   rating: number | null;
   auto_approve: number;
+  profile_id: number | null;
+  profile_name: string;
   note: string;
   revise_note: string;
   asset_ids: number[];
@@ -68,7 +82,7 @@ export type Job = {
   finished_at: string | null;
 };
 
-type RawBusiness = Omit<Business, "colors"> & { colors: string };
+type RawBusiness = Omit<Business, "colors" | "defaults"> & { colors: string; defaults: string };
 type RawJob = Omit<Job, "asset_ids" | "plan" | "hashtags"> & { asset_ids: string; plan: string | null; hashtags: string };
 
 function parseJson<T>(s: string | null, fallback: T): T {
@@ -81,7 +95,7 @@ function parseJson<T>(s: string | null, fallback: T): T {
 }
 
 export function mapBusiness(r: RawBusiness): Business {
-  return { ...r, colors: parseJson<string[]>(r.colors, []) };
+  return { ...r, colors: parseJson<string[]>(r.colors, []), defaults: parseJson<BusinessDefaults>(r.defaults, {}) };
 }
 
 export function getBusiness(id: number): Business | null {

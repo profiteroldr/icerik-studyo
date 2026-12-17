@@ -98,6 +98,46 @@ const MIGRATIONS: string[] = [
   ALTER TABLE jobs ADD COLUMN rating INTEGER;
   ALTER TABLE jobs ADD COLUMN auto_approve INTEGER NOT NULL DEFAULT 1;
   `,
+  // v3
+  `
+  CREATE TABLE model_profiles (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    text_provider_id INTEGER REFERENCES providers(id) ON DELETE SET NULL,
+    text_model TEXT NOT NULL DEFAULT '',
+    image_provider_id INTEGER REFERENCES providers(id) ON DELETE SET NULL,
+    image_model TEXT NOT NULL DEFAULT '',
+    is_default INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE providers ADD COLUMN last_text_model TEXT NOT NULL DEFAULT '';
+  ALTER TABLE providers ADD COLUMN last_image_model TEXT NOT NULL DEFAULT '';
+  ALTER TABLE jobs ADD COLUMN profile_id INTEGER;
+  ALTER TABLE jobs ADD COLUMN profile_name TEXT NOT NULL DEFAULT '';
+  ALTER TABLE businesses ADD COLUMN defaults TEXT NOT NULL DEFAULT '{}';
+  CREATE TABLE notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER REFERENCES businesses(id) ON DELETE CASCADE,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  INSERT INTO model_profiles (name, text_provider_id, text_model, image_provider_id, image_model, is_default)
+    SELECT 'Varsayılan',
+      (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'model.text.provider' AND CAST(value AS INTEGER) IN (SELECT id FROM providers)),
+      COALESCE((SELECT value FROM settings WHERE key = 'model.text.id'), ''),
+      (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'model.image.provider' AND CAST(value AS INTEGER) IN (SELECT id FROM providers)),
+      COALESCE((SELECT value FROM settings WHERE key = 'model.image.id'), ''),
+      1
+    WHERE EXISTS (SELECT 1 FROM settings WHERE key IN ('model.text.id', 'model.image.id'));
+  UPDATE providers SET last_text_model = (SELECT value FROM settings WHERE key = 'model.text.id')
+    WHERE id = (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'model.text.provider')
+      AND EXISTS (SELECT 1 FROM settings WHERE key = 'model.text.id');
+  UPDATE providers SET last_image_model = (SELECT value FROM settings WHERE key = 'model.image.id')
+    WHERE id = (SELECT CAST(value AS INTEGER) FROM settings WHERE key = 'model.image.provider')
+      AND EXISTS (SELECT 1 FROM settings WHERE key = 'model.image.id');
+  UPDATE jobs SET profile_name = 'Varsayılan';
+  `,
 ];
 
 function migrate(db: Database.Database) {

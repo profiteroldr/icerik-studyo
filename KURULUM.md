@@ -1,37 +1,38 @@
-# Kurulum Rehberi – İçerik Üretim v2
+# Kurulum Rehberi – İçerik Üretim v3
 
 Hedef: `https://icerik.girisimcell.com.tr`
 
 ---
 
-## 0. v1'den v2'ye geçiş (v1 kuruluysa bunu oku)
+## 0. Önceki sürümden geçiş (v1 veya v2 kuruluysa bunu oku)
 
-Veritabanı otomatik güncellenir; işletmeler, görseller, içerikler ve API anahtarları korunur.
+Veritabanı otomatik güncellenir; işletmeler, görseller, içerikler ve API anahtarları korunur. v2'deki model seçimin **Varsayılan** adlı profile dönüştürülür.
 
 **Önerilen yol – aynı Coolify uygulamasında depo değiştirmek:**
 1. v1'de **Ayarlar → Yedekleme → Yedek indir** (güvenlik için).
-2. GitHub'da `icerik-uretim-v2` deposunu oluştur ve kodu gönder (aşağıdaki 1. adım).
-3. Coolify'da mevcut uygulama → **Configuration → General** → **Repository** alanını `icerik-uretim-v2` yap (Source/Git bölümü) → **Save** → **Redeploy**.
-4. Persistent Storage (`/data`) aynı kaldığı için veriler olduğu gibi gelir; ilk açılışta veritabanı v2'ye yükseltilir.
-5. **İşletmeler → (işletme) → Görsel kütüphanesi → “Tanımı olmayanları analiz et”** ile eski görsellerin tanımlarını oluştur.
+2. GitHub'da `icerik-uretim-v3` deposunu oluştur ve kodu gönder (aşağıdaki 1. adım).
+3. Coolify'da mevcut uygulama → **Configuration → General** → **Repository** alanını `icerik-uretim-v3` yap (Source/Git bölümü) → **Save** → **Redeploy**.
+4. Persistent Storage (`/data`) aynı kaldığı için veriler olduğu gibi gelir; ilk açılışta veritabanı v3'e yükseltilir.
+5. v1'den geliyorsan: **İşletmeler → (işletme) → Görsel kütüphanesi → “Tanımı olmayanları analiz et”** ile eski görsellerin tanımlarını oluştur.
+6. **Ayarlar → Model profilleri**'nden ek profillerini (G1, G2 …) oluştur.
 
-**Alternatif – yeni Coolify uygulaması:** v2'yi yeni uygulama olarak kur (aşağıdaki adımlar), kurulum ekranında geçici hesap aç, **Ayarlar → Yedekten geri yükle** ile v1 yedeğini yükle, sonra alan adını eski uygulamadan alıp yenisine ver.
+**Alternatif – yeni Coolify uygulaması:** v3'ü yeni uygulama olarak kur (aşağıdaki adımlar), kurulum ekranında geçici hesap aç, **Ayarlar → Yedekten geri yükle** ile eski yedeği yükle, sonra alan adını eski uygulamadan alıp yenisine ver.
 
-> Not: v1'de “İstem şablonları”nın ana talimatını değiştirdiysen v2'de de seninki kullanılır. v2'nin yeni (daha kısa) talimatı için **Ayarlar → İstem şablonları → Varsayılana dön**.
+> Not: v1'de “İstem şablonları”nın ana talimatını değiştirdiysen yeni sürümde de seninki kullanılır. Yeni (daha kısa) talimat için **Ayarlar → İstem şablonları → Varsayılana dön**.
 
 ---
 
 ## 1. GitHub deposunu oluştur
 
-1. GitHub’da **New repository** → ad: `icerik-uretim-v2` → **Private** → README eklemeden oluştur.
+1. GitHub’da **New repository** → ad: `icerik-uretim-v3` → **Private** → README eklemeden oluştur.
 2. ZIP’i aç, klasörün içinde terminalden:
 
 ```bash
 git init
 git add .
-git commit -m "İçerik Üretim v2"
+git commit -m "İçerik Üretim v3"
 git branch -M main
-git remote add origin https://github.com/profiteroldr/icerik-uretim-v2.git
+git remote add origin https://github.com/profiteroldr/icerik-uretim-v3.git
 git push -u origin main
 ```
 
@@ -52,7 +53,7 @@ git push -u origin main
 
 ## 3. Coolify’da uygulamayı oluştur
 
-1. Proje seç → **+ New** → **Private Repository (with GitHub App)** → `icerik-uretim-v2` → branch `main`.
+1. Proje seç → **+ New** → **Private Repository (with GitHub App)** → `icerik-uretim-v3` → branch `main`.
 2. **Build Pack:** `Dockerfile` (Nixpacks değil).
 3. **Ports Exposes:** `3000`
 4. **Domains:** `https://icerik.girisimcell.com.tr`
@@ -75,9 +76,10 @@ git push -u origin main
 2. **Ayarlar → API sağlayıcıları**
    - Tür: OpenRouter, API anahtarını yapıştır → **Ekle** → **Test et**
    - (İsteğe bağlı) Google Gemini anahtarını da ayrı sağlayıcı olarak ekleyebilirsin.
-3. **Ayarlar → Modeller**
-   - Metin modeli: görsel okuyabilen bir model (ör. Gemini Flash)
-   - Görsel modeli: ör. Nano Banana Pro
+3. **Ayarlar → Model profilleri → + Yeni profil**
+   - Profil adı (ör. “OpenRouter – Ekonomik”), varsayılan işaretli
+   - Metin modeli: görsel okuyabilen bir model (ör. Gemini Flash / Flash Lite) – “Listeden seç” ile ara/sırala
+   - Görsel modeli: ör. Nano Banana 2.1 / 3
    - **Kaydet**
 4. **İşletmeler → Yeni işletme** → bilgileri gir → **Oluştur** → logo ve ürün/model görsellerini yükle.
 5. **Ayarlar → Üretim ayarları**: düşünme seviyesi “Düşük”, çözünürlük 1K ile başla.
@@ -103,7 +105,8 @@ Koddaki değişikliği GitHub’a gönder (`git push`). Coolify’da otomatik da
 | Belirti | Çözüm |
 |---|---|
 | Her dağıtımda veriler gidiyor | Persistent Storage `/data` eklenmemiş |
-| “Ayarlar’da sağlayıcı ve model seçilmemiş” | Ayarlar → Modeller’den seçip Kaydet |
+| “Model profili oluşturun” / “profilinde … eksik” | Ayarlar → Model profilleri’nden profili oluştur/tamamla |
+| Profilde “Eksik” etiketi | Profilin kullandığı API anahtarı silinmiş; profili düzenleyip yeni sağlayıcıyı seç |
 | “401 / No auth credentials” | API anahtarı hatalı → Ayarlar → Anahtarı değiştir |
 | “Model görsel döndürmedi” | Seçilen görsel modeli görsel üretmiyor ya da isteği reddetti; başka model seç veya notu değiştir |
 | Görsel üstü yazı/iletişim şeridi görünmüyor veya kare harfler | `fonts/` klasörü depoya gönderilmemiş; klasörün GitHub'da olduğundan emin ol |

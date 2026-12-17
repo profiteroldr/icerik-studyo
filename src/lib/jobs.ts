@@ -18,6 +18,7 @@ export type NewJob = {
   text_mode: string;
   text_position: string;
   auto_approve: boolean;
+  profile_id?: number | null;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -27,11 +28,12 @@ const running = new Set<number>();
 const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 
 export function createJob(input: NewJob): number {
+  const ms = getModelSettings(input.profile_id);
   const info = getDb()
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
-        text_mode, text_position, auto_approve, note, revise_note, asset_ids)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -47,7 +49,9 @@ export function createJob(input: NewJob): number {
       input.auto_approve ? 1 : 0,
       input.note,
       input.revise_note ?? "",
-      JSON.stringify(input.asset_ids)
+      JSON.stringify(input.asset_ids),
+      ms.profileId,
+      ms.profileName
     );
   const id = Number(info.lastInsertRowid);
   const job = getJob(id)!;
@@ -255,7 +259,7 @@ function addCost(job: Job, extra: number) {
 // ---------- stage 1: plan (text only) ----------
 
 async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Promise<"done" | "awaiting"> {
-  const ms = getModelSettings();
+  const ms = getModelSettings(job.profile_id);
   const gs = getGenSettings();
   if (!ms.textModel) throw new Error("Ayarlar'da metin modeli seçilmemiş.");
   const provider = getProvider(ms.textProviderId);
@@ -389,7 +393,7 @@ function imagePrompt(plan: Plan, job: Job, b: Business, refs: Asset[], contacts:
 }
 
 async function renderImage(job: Job, prompt: string, refs: Asset[], extraRefs: string[] = []) {
-  const ms = getModelSettings();
+  const ms = getModelSettings(job.profile_id);
   const gs = getGenSettings();
   if (!ms.imageModel) throw new Error("Ayarlar'da görsel modeli seçilmemiş.");
   const provider = getProvider(ms.imageProviderId);
@@ -460,7 +464,7 @@ async function runCaption(job: Job, b: Business): Promise<"done"> {
   const parent = job.parent_id ? getJob(job.parent_id) : null;
   if (!parent?.output_file || !parent.plan) throw new Error("Açıklaması yenilenecek içerik bulunamadı.");
   updateJob(job.id, { step: "Açıklama yeniden yazılıyor", output_file: parent.output_file, raw_file: parent.raw_file, image_model: parent.image_model });
-  const ms = getModelSettings();
+  const ms = getModelSettings(job.profile_id);
   const gs = getGenSettings();
   if (!ms.textModel) throw new Error("Ayarlar'da metin modeli seçilmemiş.");
   const provider = getProvider(ms.textProviderId);
@@ -507,8 +511,8 @@ export async function retextJob(parentId: number, t: { headline: string; subtext
   const info = getDb()
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
-        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file)
-       VALUES (?, 'retext', ?, 'running', 'Metin basılıyor', ?, ?, ?, ?, ?, 'system', ?, 1, ?, ?, ?, ?, ?, ?, ?, ?)`
+        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file, profile_id, profile_name)
+       VALUES (?, 'retext', ?, 'running', 'Metin basılıyor', ?, ?, ?, ?, ?, 'system', ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       parent.business_id,
@@ -526,7 +530,9 @@ export async function retextJob(parentId: number, t: { headline: string; subtext
       JSON.stringify(parent.hashtags),
       parent.text_model,
       parent.image_model,
-      parent.raw_file
+      parent.raw_file,
+      parent.profile_id,
+      parent.profile_name
     );
   const id = Number(info.lastInsertRowid);
   try {

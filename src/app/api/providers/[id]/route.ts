@@ -2,7 +2,6 @@ import { getDb } from "@/lib/db";
 import { encrypt } from "@/lib/crypto";
 import { HttpError, intParam, json, route } from "@/lib/http";
 import { clearModelCache } from "@/lib/providers";
-import { getModelSettings, setSetting } from "@/lib/settings";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -25,15 +24,6 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
 export const DELETE = route<Ctx>(async (_req, { params }) => {
   const id = intParam((await params).id);
   getDb().prepare("DELETE FROM providers WHERE id = ?").run(id);
-  const ms = getModelSettings();
-  if (ms.textProviderId === id) {
-    setSetting("model.text.provider", null);
-    setSetting("model.text.id", null);
-  }
-  if (ms.imageProviderId === id) {
-    setSetting("model.image.provider", null);
-    setSetting("model.image.id", null);
-  }
   clearModelCache();
   return json({ ok: true });
 });

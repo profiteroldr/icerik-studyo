@@ -8,7 +8,8 @@ type Ctx = { params: Promise<{ id: string }> };
 export const POST = route<Ctx>(async (req, { params }) => {
   const job = getJob(intParam((await params).id));
   if (!job || job.kind !== "full" || !(job.status === "awaiting" || job.status === "failed") || !job.plan) throw new HttpError(400, "Onay bekleyen plan bulunamadı.");
-  if (!getModelSettings().imageModel) throw new HttpError(400, "Önce Ayarlar'dan görsel modelini seçin.");
+  const ms = getModelSettings(job.profile_id);
+  if (!ms.imageModel || !ms.imageProviderId) throw new HttpError(400, `"${ms.profileName || "Varsayılan"}" profilinde görsel modeli eksik. Ayarlar'dan tamamlayın.`);
   const b = (await req.json().catch(() => ({}))) as { plan?: Record<string, unknown> };
   const p = b.plan ?? {};
   const str = (v: unknown, fallback: string, max = 4000) => (typeof v === "string" ? v.trim().slice(0, max) : fallback);

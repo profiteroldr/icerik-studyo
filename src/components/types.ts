@@ -16,6 +16,7 @@ export type Business = {
   logo_asset_id: number | null;
   logo_position: string;
   font: string;
+  defaults?: BusinessDefaults;
   job_count?: number;
   logo_file?: string | null;
   assets?: Asset[];
@@ -36,6 +37,8 @@ export type Job = {
   text_mode: string;
   text_position: string;
   rating: number | null;
+  profile_id: number | null;
+  profile_name: string;
   note: string;
   revise_note: string;
   plan: Plan | null;
@@ -49,3 +52,29 @@ export type Job = {
   created_at: string;
   finished_at: string | null;
 };
+
+export type BusinessDefaults = Partial<{
+  content_type: string;
+  aspect: string;
+  text_mode: string;
+  text_position: string;
+  logo_mode: string;
+  contact_mode: string;
+  profile_id: number | null;
+  auto_approve: boolean;
+}>;
+
+export type Profile = {
+  id: number;
+  name: string;
+  text_provider_id: number | null;
+  text_model: string;
+  image_provider_id: number | null;
+  image_model: string;
+  is_default: boolean;
+  text_provider_name: string | null;
+  image_provider_name: string | null;
+  missing: boolean;
+};
+
+export type Note = { id: number; business_id: number | null; title: string; body: string };

@@ -26,6 +26,17 @@ const EMPTY: Form = {
   font: "montserrat",
 };
 
+const DEF_LABELS: Record<string, string> = {
+  content_type: "Tür",
+  aspect: "Boyut",
+  text_mode: "Metin",
+  text_position: "Konum",
+  logo_mode: "Logo",
+  contact_mode: "İletişim",
+  profile_id: "Profil no",
+  auto_approve: "Planı atla",
+};
+
 type FontInfo = { id: string; label: string; head: string; body: string };
 
 const TONES = ["Samimi", "Kurumsal", "Premium / lüks", "Enerjik", "Sade ve minimal", "Esprili", "Güven veren"];
@@ -183,6 +194,29 @@ export default function BusinessEditor({ id }: { id: number | null }) {
           <textarea value={form.avoid} onChange={(e) => set("avoid", e.target.value)} rows={2} placeholder="Örn: kırmızı renk, &quot;ucuz&quot; kelimesi, emoji" />
         </label>
       </div>
+
+      {id !== null && form.defaults && Object.keys(form.defaults).length > 0 && (
+        <div className="card stack">
+          <div className="row between">
+            <h2 style={{ margin: 0 }}>Varsayılan üretim ayarları</h2>
+            <button
+              className="btn small"
+              onClick={async () => {
+                await api(`/api/businesses/${id}`, { method: "PUT", body: { defaults: {} } });
+                set("defaults", {});
+              }}
+            >
+              Temizle
+            </button>
+          </div>
+          <div className="muted small">
+            İçerik Üret ekranında “Bu ayarları işletme varsayılanı yap” ile kaydedildi. İşletme seçildiğinde form bu ayarlarla dolar:{" "}
+            {Object.entries(form.defaults)
+              .map(([k, v]) => `${DEF_LABELS[k] ?? k}: ${typeof v === "boolean" ? (v ? "evet" : "hayır") : v}`)
+              .join(" · ")}
+          </div>
+        </div>
+      )}
 
       <div className="card stack">
         <h2>Yazı tipi</h2>

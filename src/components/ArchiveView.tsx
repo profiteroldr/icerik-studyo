@@ -13,7 +13,11 @@ export default function ArchiveView() {
   const [items, setItems] = useState<Job[]>([]);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
-  const [stats, setStats] = useState<{ month: { n: number; cost: number }; total: { n: number; cost: number } } | null>(null);
+  const [stats, setStats] = useState<{
+    month: { n: number; cost: number };
+    total: { n: number; cost: number };
+    byProfile: { name: string; n: number; cost: number }[];
+  } | null>(null);
   const [err, setErr] = useState("");
 
   const load = useCallback(
@@ -56,6 +60,16 @@ export default function ArchiveView() {
           </div>
         )}
       </div>
+      {stats && stats.byProfile.length > 0 && (
+        <div className="row small" style={{ marginBottom: 14, gap: 8 }}>
+          <span className="muted">Bu ay profil bazında:</span>
+          {stats.byProfile.map((p) => (
+            <span key={p.name} className="badge">
+              {p.name}: {p.n} içerik · {money(p.cost)}
+            </span>
+          ))}
+        </div>
+      )}
       <div className="row" style={{ marginBottom: 16 }}>
         <select value={bid} onChange={(e) => setBid(e.target.value)} style={{ maxWidth: 300 }}>
           <option value="">Tüm işletmeler</option>
@@ -83,6 +97,7 @@ export default function ArchiveView() {
                 <div className="muted">
                   {contentTypeLabel(j.content_type)}
                   {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : j.kind === "retext" ? " · metin" : ""} · {fmtDate(j.created_at)}
+                  {j.profile_name && <div>{j.profile_name}</div>}
                 </div>
               </div>
             </div>

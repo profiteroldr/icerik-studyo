@@ -1,10 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
+import ProfilesCard from "./ProfilesCard";
 import { CONTENT_TYPES, IMAGE_SIZES, PROVIDER_TYPES, REASONING_LEVELS } from "@/lib/content";
 
-type Provider = { id: number; name: string; type: string; base_url: string; key_masked: string };
-type ModelInfo = { id: string; name: string; price?: string };
+type Provider = { id: number; name: string; type: string; base_url: string; key_masked: string; last_text_model: string; last_image_model: string };
 type Settings = {
   models: { textProviderId: number | null; textModel: string; imageProviderId: number | null; imageModel: string };
   gen: { reasoning: string; sendImages: boolean; imageSize: string };
@@ -129,110 +129,6 @@ function Providers({ providers, reload }: { providers: Provider[]; reload: () =>
           <button className="btn primary" onClick={add} disabled={!key.trim()}>Ekle</button>
           <Note msg={msg} />
         </div>
-      </div>
-    </div>
-  );
-}
-
-// ---------------- models ----------------
-
-function ModelSelect({
-  label,
-  kind,
-  providers,
-  providerId,
-  model,
-  onChange,
-}: {
-  label: string;
-  kind: "text" | "image";
-  providers: Provider[];
-  providerId: number | null;
-  model: string;
-  onChange: (providerId: number | null, model: string) => void;
-}) {
-  const [models, setModels] = useState<ModelInfo[]>([]);
-  const [state, setState] = useState("");
-  useEffect(() => {
-    if (!providerId) {
-      setModels([]);
-      return;
-    }
-    setState("Model listesi yükleniyor…");
-    api<ModelInfo[]>(`/api/providers/${providerId}/models?kind=${kind}`)
-      .then((l) => {
-        setModels(l);
-        setState(`${l.length} uygun model`);
-      })
-      .catch((e) => {
-        setModels([]);
-        setState("Liste alınamadı: " + e.message);
-      });
-  }, [providerId, kind]);
-  const selected = models.find((m) => m.id === model);
-  return (
-    <div className="stack" style={{ gap: 0 }}>
-      <h3>{label}</h3>
-      <div className="grid2">
-        <label className="field">
-          <span>Sağlayıcı</span>
-          <select value={providerId ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null, "")}>
-            <option value="">Seçin</option>
-            {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-        </label>
-        <label className="field">
-          <span>Model</span>
-          <input list={`models-${kind}`} value={model} onChange={(e) => onChange(providerId, e.target.value)} placeholder="Listeden seçin veya model kimliğini yazın" className="mono" />
-          <datalist id={`models-${kind}`}>
-            {models.map((m) => <option key={m.id} value={m.id}>{m.name}{m.price ? ` · ${m.price}` : ""}</option>)}
-          </datalist>
-        </label>
-      </div>
-      <div className="muted small" style={{ marginTop: 4 }}>
-        {state}
-        {selected && <> · {selected.name}{selected.price ? ` · ${selected.price}` : ""}</>}
-      </div>
-    </div>
-  );
-}
-
-function Models({ providers, settings, reload }: { providers: Provider[]; settings: Settings; reload: () => void }) {
-  const [m, setM] = useState(settings.models);
-  const [msg, setMsg] = useState<Msg>(null);
-  useEffect(() => setM(settings.models), [settings.models]);
-  async function save() {
-    try {
-      await api("/api/settings", { method: "PUT", body: { models: m } });
-      setMsg({ t: "ok", m: "Model ayarları kaydedildi." });
-      reload();
-    } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
-    }
-  }
-  return (
-    <div className="card stack">
-      <h2>Modeller</h2>
-      {providers.length === 0 && <div className="msg info">Önce bir API sağlayıcısı ekleyin.</div>}
-      <ModelSelect
-        label="Metin modeli (görselleri okuyabilen)"
-        kind="text"
-        providers={providers}
-        providerId={m.textProviderId}
-        model={m.textModel}
-        onChange={(p, id) => setM({ ...m, textProviderId: p, textModel: id })}
-      />
-      <ModelSelect
-        label="Görsel modeli"
-        kind="image"
-        providers={providers}
-        providerId={m.imageProviderId}
-        model={m.imageModel}
-        onChange={(p, id) => setM({ ...m, imageProviderId: p, imageModel: id })}
-      />
-      <div className="row">
-        <button className="btn primary" onClick={save}>Kaydet</button>
-        <Note msg={msg} />
       </div>
     </div>
   );
@@ -416,7 +312,7 @@ export default function SettingsView() {
     <div style={{ maxWidth: 960 }}>
       <h1>Ayarlar</h1>
       <Providers providers={providers} reload={reload} />
-      <Models providers={providers} settings={settings} reload={reload} />
+      <ProfilesCard providers={providers} />
       <GenSettingsCard settings={settings} reload={reload} />
       <Prompts settings={settings} reload={reload} />
       <Account />

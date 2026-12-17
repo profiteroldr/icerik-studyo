@@ -1,11 +1,25 @@
-# İçerik Üretim v2
+# İçerik Üretim v3
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v2` (önceki faz: `icerik-uretim-v1`)
+Depo: `icerik-uretim-v3` (önceki fazlar: `icerik-uretim-v1`, `icerik-uretim-v2`)
 
 ---
+
+## v3'te neler değişti?
+
+| Yenilik | Açıklama |
+|---|---|
+| **Model profilleri** | Metin + görsel modeli (ve sağlayıcıları) isimli profil olarak kaydedilir: “G1 – Ekonomik”, “G2 – Kalite” gibi. Biri varsayılandır. |
+| **Sağlayıcı model hafızası** | Her API anahtarı en son kendisiyle seçilen modelleri hatırlar; profilde sağlayıcıyı değiştirince modeller otomatik gelir. |
+| **Üretimde profil seçimi** | İçerik Üret ekranında her üretim için profil seçilir; revize ve açıklama yenileme aynı profille yapılır. Arşivde profil görünür. |
+| **Profil bazında harcama** | Arşivde bu ayın harcaması profillere göre ayrılır. |
+| **İşletme varsayılanları** | “Bu ayarları işletme varsayılanı yap” → içerik türü, boyut, metin/logo/iletişim modu, profil ve plan onayı tercihi kaydedilir; işletme seçilince form dolar. |
+| **Kayıtlı notlar** | Not alanındaki metin adıyla kaydedilir (tüm işletmeler veya yalnızca bir işletme); listeden seçilince nota eklenir. |
+| **Model listesinde arama ve sıralama** | Yüzlerce model arasında ada göre arama, ucuzdan pahalıya / pahalıdan ucuza sıralama. |
+
+v2'deki “Modeller” ayarı ilk açılışta otomatik olarak **Varsayılan** adlı profile dönüştürülür.
 
 ## v2'de neler değişti?
 
@@ -101,7 +115,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v2/
+icerik-uretim-v3/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi
@@ -118,6 +132,7 @@ icerik-uretim-v2/
 │     ├─ jobs.ts                # üretim hattı (iş kuyruğu)
 │     ├─ overlay.ts             # metin + logo + iletişim şeridi basma
 │     ├─ fonts.ts               # yazı tipi setleri
+│     ├─ profiles.ts            # model profilleri
 │     ├─ content.ts             # içerik türleri, boyutlar, varsayılan istemler
 │     └─ backup.ts              # yedekleme / geri yükleme
 └─ test/mock-openrouter.mjs     # yerel test için sahte OpenRouter/Google sunucusu

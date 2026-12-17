@@ -19,18 +19,45 @@ export type ModelSettings = {
   textModel: string;
   imageProviderId: number | null;
   imageModel: string;
+  profileId: number | null;
+  profileName: string;
 };
 
-export function getModelSettings(): ModelSettings {
-  const num = (k: string) => {
-    const v = getSetting(k);
-    return v ? Number(v) : null;
-  };
+export type ProfileRow = {
+  id: number;
+  name: string;
+  text_provider_id: number | null;
+  text_model: string;
+  image_provider_id: number | null;
+  image_model: string;
+  is_default: number;
+  created_at: string;
+};
+
+export function listProfiles(): ProfileRow[] {
+  return getDb().prepare("SELECT * FROM model_profiles ORDER BY is_default DESC, name COLLATE NOCASE").all() as ProfileRow[];
+}
+
+export function getProfileRow(id: number | null | undefined): ProfileRow | null {
+  if (!id) return null;
+  return (getDb().prepare("SELECT * FROM model_profiles WHERE id = ?").get(id) as ProfileRow | undefined) ?? null;
+}
+
+export function defaultProfileRow(): ProfileRow | null {
+  return (getDb().prepare("SELECT * FROM model_profiles ORDER BY is_default DESC, id LIMIT 1").get() as ProfileRow | undefined) ?? null;
+}
+
+/** Models of the given profile, falling back to the default profile. */
+export function getModelSettings(profileId?: number | null): ModelSettings {
+  const p = getProfileRow(profileId) ?? defaultProfileRow();
+  if (!p) return { textProviderId: null, textModel: "", imageProviderId: null, imageModel: "", profileId: null, profileName: "" };
   return {
-    textProviderId: num("model.text.provider"),
-    textModel: getSetting("model.text.id") ?? "",
-    imageProviderId: num("model.image.provider"),
-    imageModel: getSetting("model.image.id") ?? "",
+    textProviderId: p.text_provider_id,
+    textModel: p.text_model,
+    imageProviderId: p.image_provider_id,
+    imageModel: p.image_model,
+    profileId: p.id,
+    profileName: p.name,
   };
 }
 

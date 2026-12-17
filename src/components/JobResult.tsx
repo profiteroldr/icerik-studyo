@@ -329,6 +329,7 @@ export default function JobResult({
       <div className="row between">
         <div className="muted small">
           #{job.id} · {fmtDate(job.created_at)} · {contentTypeLabel(job.content_type)} · {job.aspect} · Maliyet: {money(job.cost)}
+          {job.profile_name && <> · Profil: {job.profile_name}</>}
           {job.image_model && <> · <span className="mono">{job.image_model}</span></>}
           {job.kind !== "full" && job.parent_id && <> · #{job.parent_id} içeriğinden {KIND_TEXT[job.kind]}</>}
         </div>

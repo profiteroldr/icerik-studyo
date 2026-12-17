@@ -2,7 +2,7 @@ import { HttpError, json, route } from "@/lib/http";
 import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 import { getAsset, getBusiness } from "@/lib/repo";
 import { createJob } from "@/lib/jobs";
-import { getModelSettings } from "@/lib/settings";
+import { getModelSettings, getProfileRow } from "@/lib/settings";
 
 export const POST = route(async (req) => {
   const b = await req.json();
@@ -24,9 +24,12 @@ export const POST = route(async (req) => {
     if (!a || a.business_id !== businessId) logoAssetId = null;
   }
   if (logoMode !== "none" && !logoAssetId) throw new HttpError(400, "Logo eklenmesi seçildi ama işletmenin logosu yok.");
-  const ms = getModelSettings();
-  if (!ms.textModel) throw new HttpError(400, "Önce Ayarlar'dan metin modelini seçin.");
-  if (b.auto_approve && !ms.imageModel) throw new HttpError(400, "Önce Ayarlar'dan görsel modelini seçin.");
+  const profileId = b.profile_id ? Number(b.profile_id) : null;
+  if (profileId && !getProfileRow(profileId)) throw new HttpError(400, "Seçilen model profili bulunamadı.");
+  const ms = getModelSettings(profileId);
+  if (!ms.profileId) throw new HttpError(400, "Önce Ayarlar'dan bir model profili oluşturun.");
+  if (!ms.textModel || !ms.textProviderId) throw new HttpError(400, `"${ms.profileName}" profilinde metin modeli eksik.`);
+  if (b.auto_approve && (!ms.imageModel || !ms.imageProviderId)) throw new HttpError(400, `"${ms.profileName}" profilinde görsel modeli eksik.`);
   const id = createJob({
     business_id: businessId,
     kind: "full",
@@ -38,6 +41,7 @@ export const POST = route(async (req) => {
     text_mode: isOneOf(TEXT_MODES, b.text_mode) ? b.text_mode : "system",
     text_position: isOneOf(TEXT_POSITIONS, b.text_position) ? b.text_position : "ust",
     auto_approve: !!b.auto_approve,
+    profile_id: ms.profileId,
     note: String(b.note ?? "").slice(0, 4000),
     asset_ids: assetIds,
   });

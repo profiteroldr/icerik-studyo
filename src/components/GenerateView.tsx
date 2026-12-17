@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
-import type { Asset, Business } from "./types";
+import type { Asset, Business, Profile } from "./types";
+import NoteBar from "./NoteBar";
 import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 
 type FullBusiness = Business & { assets: Asset[] };
@@ -26,7 +27,9 @@ export default function GenerateView() {
   const [jobId, setJobId] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
-  const [modelsReady, setModelsReady] = useState(true);
+  const [profiles, setProfiles] = useState<Profile[] | null>(null);
+  const [profileId, setProfileId] = useState<number | null>(null);
+  const [defMsg, setDefMsg] = useState("");
 
   useEffect(() => {
     api<Business[]>("/api/businesses")
@@ -40,9 +43,12 @@ export default function GenerateView() {
         if (pick) setBid(pick.id);
       })
       .catch((e) => setErr(e.message));
-    api<{ models: { textModel: string; imageModel: string } }>("/api/settings")
-      .then((s) => setModelsReady(!!s.models.textModel && !!s.models.imageModel))
-      .catch(() => {});
+    api<Profile[]>("/api/profiles")
+      .then((list) => {
+        setProfiles(list);
+        setProfileId((cur) => cur ?? list.find((p) => p.is_default)?.id ?? list[0]?.id ?? null);
+      })
+      .catch(() => setProfiles([]));
   }, []);
 
   const loadBiz = useCallback(async (id: number) => {
@@ -53,6 +59,17 @@ export default function GenerateView() {
     setLogoMode((m) => (hasLogo ? (m === "none" ? "overlay" : m) : "none"));
     const hasContact = !!(b.phone || b.instagram || b.website || b.email);
     setContactMode((m) => (hasContact ? m : "none"));
+    // Business defaults (saved with "İşletme varsayılanı yap")
+    const d = b.defaults ?? {};
+    if (d.content_type) setContentType(d.content_type);
+    if (d.aspect) setAspect(d.aspect);
+    if (d.text_mode) setTextMode(d.text_mode);
+    if (d.text_position) setTextPos(d.text_position);
+    if (d.logo_mode) setLogoMode(hasLogo ? d.logo_mode : "none");
+    if (d.contact_mode) setContactMode(hasContact ? d.contact_mode : "none");
+    if (typeof d.auto_approve === "boolean") setAutoApprove(d.auto_approve);
+    if (d.profile_id) setProfileId(d.profile_id);
+    setDefMsg("");
   }, []);
 
   useEffect(() => {
@@ -91,6 +108,7 @@ export default function GenerateView() {
           text_mode: textMode,
           text_position: textPos,
           auto_approve: autoApprove,
+          profile_id: profileId,
         },
       });
       setJobId(r.id);
@@ -100,6 +118,33 @@ export default function GenerateView() {
       setBusy(false);
     }
   }
+
+  async function saveDefaults() {
+    if (!biz) return;
+    try {
+      await api(`/api/businesses/${biz.id}`, {
+        method: "PUT",
+        body: {
+          defaults: {
+            content_type: contentType,
+            aspect,
+            text_mode: textMode,
+            text_position: textPos,
+            logo_mode: logoMode,
+            contact_mode: contactMode,
+            profile_id: profileId,
+            auto_approve: autoApprove,
+          },
+        },
+      });
+      setDefMsg(`Bu ayarlar "${biz.name}" için varsayılan olarak kaydedildi.`);
+    } catch (e) {
+      setDefMsg((e as Error).message);
+    }
+  }
+
+  const currentProfile = profiles?.find((p) => p.id === profileId) ?? null;
+  const modelsReady = profiles === null || (!!currentProfile && !currentProfile.missing);
 
   if (businesses === null) return <div className="muted">Yükleniyor…</div>;
   if (businesses.length === 0)
@@ -121,7 +166,11 @@ export default function GenerateView() {
       <h1>İçerik Üret</h1>
       {!modelsReady && (
         <div className="msg info" style={{ marginBottom: 16 }}>
-          Üretime başlamadan önce <Link href="/ayarlar">Ayarlar</Link> sayfasından API anahtarını girip metin ve görsel modelini seçin.
+          {profiles && profiles.length === 0 ? (
+            <>Üretime başlamadan önce <Link href="/ayarlar">Ayarlar</Link> sayfasından API anahtarını girip bir model profili oluşturun.</>
+          ) : (
+            <>Seçili model profilinde eksik model var. <Link href="/ayarlar">Ayarlar</Link> sayfasından tamamlayın.</>
+          )}
         </div>
       )}
       <div className="split">
@@ -133,6 +182,18 @@ export default function GenerateView() {
                 <select value={bid ?? ""} onChange={(e) => setBid(Number(e.target.value))}>
                   {businesses.map((b) => (
                     <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field" style={{ flex: 1, minWidth: 200 }}>
+                <span>Model profili</span>
+                <select value={profileId ?? ""} onChange={(e) => setProfileId(e.target.value ? Number(e.target.value) : null)}>
+                  {(profiles ?? []).map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                      {p.is_default ? " (varsayılan)" : ""}
+                      {p.missing ? " – eksik" : ""}
+                    </option>
                   ))}
                 </select>
               </label>
@@ -233,6 +294,7 @@ export default function GenerateView() {
                     }
                   />
                 </label>
+                <NoteBar businessId={biz.id} note={note} setNote={setNote} />
                 {err && <div className="msg err">{err}</div>}
                 <label className="check">
                   <input
@@ -248,6 +310,10 @@ export default function GenerateView() {
                 <button className="btn primary big" onClick={generate} disabled={busy || !biz}>
                   {busy ? "Başlatılıyor…" : autoApprove ? "İçerik Üret" : "Plan Oluştur"}
                 </button>
+                <div className="row between">
+                  <button className="btn small" onClick={saveDefaults}>Bu ayarları işletme varsayılanı yap</button>
+                  {defMsg && <span className="muted small">{defMsg}</span>}
+                </div>
               </div>
             </>
           )}

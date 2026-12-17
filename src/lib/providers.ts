@@ -4,7 +4,7 @@ import { dataUrlToBuffer } from "./storage";
 import type { ProviderType } from "./content";
 
 export type Provider = { id: number; name: string; type: ProviderType; baseUrl: string; apiKey: string };
-export type ModelInfo = { id: string; name: string; outputs?: string[]; inputs?: string[]; price?: string };
+export type ModelInfo = { id: string; name: string; outputs?: string[]; inputs?: string[]; price?: string; sort?: number };
 
 type Row = { id: number; name: string; type: ProviderType; base_url: string; api_key_enc: string };
 
@@ -81,13 +81,22 @@ export async function listModels(p: Provider): Promise<ModelInfo[]> {
         id: string;
         name?: string;
         architecture?: { input_modalities?: string[]; output_modalities?: string[] };
-        pricing?: { prompt?: string; completion?: string; image?: string };
+        pricing?: { prompt?: string; completion?: string; image?: string; request?: string };
       }) => {
         let price: string | undefined;
-        if (m.pricing?.prompt) {
+        let sort: number | undefined;
+        const perImage = Number(m.pricing?.image ?? 0) || Number(m.pricing?.request ?? 0);
+        if (m.pricing?.prompt && Number(m.pricing.prompt) + Number(m.pricing.completion ?? 0) > 0) {
           const inM = Number(m.pricing.prompt) * 1e6;
           const outM = Number(m.pricing.completion ?? 0) * 1e6;
           price = `$${inM.toFixed(2)} / $${outM.toFixed(2)} (1M token)`;
+          sort = inM + outM;
+        } else if (perImage > 0) {
+          price = `$${perImage.toFixed(3)} / görsel`;
+          sort = perImage * 1000;
+        } else if (m.pricing?.prompt !== undefined) {
+          price = "Ücretsiz";
+          sort = 0;
         }
         return {
           id: m.id,
@@ -95,6 +104,7 @@ export async function listModels(p: Provider): Promise<ModelInfo[]> {
           inputs: m.architecture?.input_modalities,
           outputs: m.architecture?.output_modalities,
           price,
+          sort,
         };
       }
     );

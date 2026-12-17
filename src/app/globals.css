@@ -166,3 +166,18 @@ input.warn { border-color: #d97706; }
 .asset-edit img { width: 120px; height: 120px; object-fit: cover; border-radius: 8px; }
 .fontprev { font-size: 22px; line-height: 1.2; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .badge.awaiting { background: var(--warn-soft); color: #7a5300; }
+
+/* v3 */
+.mpick { margin-top: 8px; border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px; background: #fff; }
+.mlist { max-height: 280px; overflow: auto; margin-top: 8px; }
+.mrow { display: flex; width: 100%; justify-content: space-between; gap: 12px; text-align: left; font: inherit; background: none; border: none; border-radius: 6px; padding: 7px 8px; cursor: pointer; }
+.mrow:hover { background: #f3f4f6; }
+.mrow.on { background: var(--accent-soft); }
+.mrow .mono { font-size: 11.5px; }
+.badge.default { background: var(--accent-soft); color: var(--accent); }
+.badge.warn { background: var(--warn-soft); color: #7a5300; }
+.notebar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.notebar select { max-width: 280px; }
+.ptable { width: 100%; border-collapse: collapse; }
+.ptable td, .ptable th { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--line); font-size: 13px; vertical-align: middle; }
+.ptable th { color: var(--muted); font-weight: 600; font-size: 12px; }
