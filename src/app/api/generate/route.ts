@@ -1,0 +1,41 @@
+import { HttpError, json, route } from "@/lib/http";
+import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES } from "@/lib/content";
+import { getAsset, getBusiness } from "@/lib/repo";
+import { createAndStartJob } from "@/lib/jobs";
+import { getModelSettings } from "@/lib/settings";
+
+export const POST = route(async (req) => {
+  const b = await req.json();
+  const businessId = Number(b.business_id);
+  const business = getBusiness(businessId);
+  if (!business) throw new HttpError(400, "İşletme seçin.");
+  if (!isOneOf(CONTENT_TYPES, b.content_type)) throw new HttpError(400, "İçerik türü seçin.");
+  const aspect = isOneOf(ASPECTS, b.aspect) ? b.aspect : DEFAULT_ASPECT;
+  const logoMode = isOneOf(PLACEMENT_MODES, b.logo_mode) ? b.logo_mode : "none";
+  const contactMode = isOneOf(PLACEMENT_MODES, b.contact_mode) ? b.contact_mode : "none";
+  const assetIds: number[] = (Array.isArray(b.asset_ids) ? b.asset_ids : []).map(Number).slice(0, 8);
+  for (const id of assetIds) {
+    const a = getAsset(id);
+    if (!a || a.business_id !== businessId) throw new HttpError(400, "Seçilen görsellerden biri bu işletmeye ait değil.");
+  }
+  let logoAssetId: number | null = b.logo_asset_id ? Number(b.logo_asset_id) : business.logo_asset_id;
+  if (logoAssetId) {
+    const a = getAsset(logoAssetId);
+    if (!a || a.business_id !== businessId) logoAssetId = null;
+  }
+  if (logoMode !== "none" && !logoAssetId) throw new HttpError(400, "Logo eklenmesi seçildi ama işletmenin logosu yok.");
+  const ms = getModelSettings();
+  if (!ms.textModel || !ms.imageModel) throw new HttpError(400, "Önce Ayarlar'dan metin ve görsel modelini seçin.");
+  const id = createAndStartJob({
+    business_id: businessId,
+    kind: "full",
+    content_type: b.content_type,
+    aspect,
+    logo_mode: logoMode,
+    contact_mode: contactMode,
+    logo_asset_id: logoAssetId,
+    note: String(b.note ?? "").slice(0, 4000),
+    asset_ids: assetIds,
+  });
+  return json({ id });
+});

@@ -1,0 +1,78 @@
+// Minimal OpenRouter imitation for local end-to-end tests.
+import http from "http";
+import { createRequire } from "module";
+const require = createRequire(import.meta.url);
+const sharp = require("../node_modules/sharp");
+
+const log = [];
+const RATIOS = { "3:4": [900, 1200], "4:5": [960, 1200], "1:1": [1024, 1024], "9:16": [720, 1280] };
+
+async function fakeImage(aspect, label) {
+  const [w, h] = RATIOS[aspect] || [1024, 1024];
+  const svg = `<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3e7d9"/><stop offset="1" stop-color="#c9a37c"/></linearGradient></defs>
+    <rect width="100%" height="100%" fill="url(#g)"/>
+    <circle cx="${w / 2}" cy="${h * 0.55}" r="${w * 0.28}" fill="#7a4b2a" opacity="0.85"/>
+    <text x="50%" y="${h * 0.18}" text-anchor="middle" font-family="DejaVu Sans" font-size="${w * 0.07}" font-weight="700" fill="#2b1a0f">${label}</text>
+  </svg>`;
+  return sharp(Buffer.from(svg)).png().toBuffer();
+}
+
+const server = http.createServer(async (req, res) => {
+  let body = "";
+  for await (const c of req) body += c;
+  const send = (code, obj) => {
+    res.writeHead(code, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(obj));
+  };
+  if (req.url.startsWith("/v1beta")) {
+    if (req.headers["x-goog-api-key"] !== "g-key") return send(403, { error: { message: "API key not valid" } });
+    if (req.method === "GET") return send(200, { models: [
+      { name: "models/gemini-2.5-flash", displayName: "Gemini 2.5 Flash", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/gemini-3-pro-image-preview", displayName: "Nano Banana Pro", supportedGenerationMethods: ["generateContent"] },
+      { name: "models/embedding-001", displayName: "Embedding", supportedGenerationMethods: ["embedContent"] } ] });
+    const j = JSON.parse(body);
+    const parts = j.contents[0].parts;
+    log.push({ google: true, url: req.url, gen: j.generationConfig, images: parts.filter((p) => p.inlineData).length, text: parts.filter((p) => p.text).map((p) => p.text).join("\n") });
+    if (j.generationConfig?.responseModalities?.includes("IMAGE")) {
+      const png = await fakeImage(j.generationConfig.imageConfig?.aspectRatio, "Google");
+      return send(200, { candidates: [{ content: { parts: [{ text: "ok" }, { inlineData: { mimeType: "image/png", data: png.toString("base64") } }] } }] });
+    }
+    return send(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ headline: "Bilgi Köşesi", subtext: "", cta: "", image_prompt: "Clean infographic", caption: "Keten nasıl yıkanır?", hashtags: ["#keten","#kumaş","#bakım","#ipucu","#tekstil"] }) }] } }] });
+  }
+  if (req.headers.authorization !== "Bearer sk-test-123") return send(401, { error: { message: "No auth credentials found" } });
+  if (req.method === "GET" && req.url === "/api/v1/key") return send(200, { data: { usage: 1.2345, limit_remaining: 18.5 } });
+  if (req.method === "GET" && req.url === "/api/v1/models")
+    return send(200, {
+      data: [
+        { id: "google/gemini-2.5-flash", name: "Google: Gemini 2.5 Flash", architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] }, pricing: { prompt: "0.0000003", completion: "0.0000025" } },
+        { id: "google/gemini-3-pro-image-preview", name: "Google: Nano Banana Pro", architecture: { input_modalities: ["text", "image"], output_modalities: ["image", "text"] }, pricing: { prompt: "0.000002", completion: "0.000012" } },
+        { id: "text/only-no-vision", name: "Text Only", architecture: { input_modalities: ["text"], output_modalities: ["text"] } },
+      ],
+    });
+  if (req.method === "POST" && req.url === "/api/v1/chat/completions") {
+    const j = JSON.parse(body);
+    const imgs = j.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((c) => c.type === "image_url").length;
+    const text = j.messages.map((m) => (typeof m.content === "string" ? m.content : m.content.filter((c) => c.type === "text").map((c) => c.text).join("\n"))).join("\n---\n");
+    log.push({ model: j.model, modalities: j.modalities, image_config: j.image_config, images: imgs, text });
+    if (j.modalities?.includes("image")) {
+      const png = await fakeImage(j.image_config?.aspect_ratio, "Yeni Sezon Kumaşlar");
+      return send(200, {
+        choices: [{ message: { role: "assistant", content: "", images: [{ type: "image_url", image_url: { url: "data:image/png;base64," + png.toString("base64") } }] } }],
+        usage: { cost: 0.134 },
+      });
+    }
+    const plan = {
+      headline: "Yeni Sezon Kumaşlar",
+      subtext: "Doğal dokular, zamansız renkler",
+      cta: "Hemen İncele",
+      image_prompt: "Premium flat lay of fabric rolls on warm beige background, soft daylight, headline at top in elegant serif.",
+      caption: "Yeni sezon kumaşlarımız raflarda! 🧵\n\nDoğal dokular ve zamansız renklerle koleksiyonunuzu yenileyin. #kumaş",
+      hashtags: ["#kumaş", "#kumas toptan", "kumaşçı", "#tekstil", "#yenisezon", "#fazla"],
+    };
+    return send(200, { choices: [{ message: { role: "assistant", content: "```json\n" + JSON.stringify(plan) + "\n```" } }], usage: { cost: 0.0021 } });
+  }
+  if (req.url === "/__log") return send(200, log);
+  send(404, { error: { message: "not found " + req.url } });
+});
+server.listen(4010, () => console.log("mock on 4010"));

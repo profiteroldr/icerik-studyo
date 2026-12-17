@@ -1,0 +1,253 @@
+import { getDb } from "./db";
+import { decrypt } from "./crypto";
+import { dataUrlToBuffer } from "./storage";
+import type { ProviderType } from "./content";
+
+export type Provider = { id: number; name: string; type: ProviderType; baseUrl: string; apiKey: string };
+export type ModelInfo = { id: string; name: string; outputs?: string[]; inputs?: string[]; price?: string };
+
+type Row = { id: number; name: string; type: ProviderType; base_url: string; api_key_enc: string };
+
+export function getProvider(id: number | null): Provider {
+  if (!id) throw new Error("Ayarlar'da sağlayıcı ve model seçilmemiş.");
+  const r = getDb().prepare("SELECT * FROM providers WHERE id = ?").get(id) as Row | undefined;
+  if (!r) throw new Error("Seçili sağlayıcı bulunamadı. Ayarlar'ı kontrol edin.");
+  return { id: r.id, name: r.name, type: r.type, baseUrl: r.base_url.replace(/\/+$/, ""), apiKey: decrypt(r.api_key_enc) };
+}
+
+const TEXT_TIMEOUT = 150_000;
+const IMAGE_TIMEOUT = 240_000;
+
+async function readError(res: Response): Promise<string> {
+  const body = await res.text();
+  try {
+    const j = JSON.parse(body);
+    const msg = j?.error?.message || j?.error || j?.message;
+    if (msg) return `${res.status}: ${typeof msg === "string" ? msg : JSON.stringify(msg)}`;
+  } catch {}
+  return `${res.status}: ${body.slice(0, 300)}`;
+}
+
+function oaHeaders(p: Provider): Record<string, string> {
+  const h: Record<string, string> = { Authorization: `Bearer ${p.apiKey}`, "Content-Type": "application/json" };
+  if (p.type === "openrouter") {
+    h["HTTP-Referer"] = process.env.APP_URL || "https://icerik.girisimcell.com.tr";
+    h["X-Title"] = "Icerik Uretim";
+  }
+  return h;
+}
+
+function splitDataUrl(url: string) {
+  const m = url.match(/^data:([^;]+);base64,(.*)$/s);
+  if (!m) throw new Error("Geçersiz görsel verisi.");
+  return { mimeType: m[1], data: m[2] };
+}
+
+function messageText(content: unknown): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content))
+    return content
+      .map((c) => (typeof c === "string" ? c : c?.text ?? ""))
+      .join("");
+  return "";
+}
+
+// ---------- model lists ----------
+
+const modelCache = new Map<string, { at: number; list: ModelInfo[] }>();
+
+export async function listModels(p: Provider): Promise<ModelInfo[]> {
+  const cacheKey = `${p.id}:${p.baseUrl}`;
+  const hit = modelCache.get(cacheKey);
+  if (hit && Date.now() - hit.at < 3600_000) return hit.list;
+  let list: ModelInfo[] = [];
+  if (p.type === "google") {
+    const res = await fetch(`${p.baseUrl}/models?pageSize=1000`, { headers: { "x-goog-api-key": p.apiKey } });
+    if (!res.ok) throw new Error(await readError(res));
+    const j = await res.json();
+    list = (j.models ?? [])
+      .filter((m: { supportedGenerationMethods?: string[] }) => m.supportedGenerationMethods?.includes("generateContent"))
+      .map((m: { name: string; displayName?: string }) => {
+        const id = m.name.replace(/^models\//, "");
+        const isImage = /image/i.test(id);
+        return { id, name: m.displayName || id, outputs: isImage ? ["image", "text"] : ["text"], inputs: ["text", "image"] };
+      });
+  } else {
+    const res = await fetch(`${p.baseUrl}/models`, { headers: oaHeaders(p) });
+    if (!res.ok) throw new Error(await readError(res));
+    const j = await res.json();
+    list = (j.data ?? []).map(
+      (m: {
+        id: string;
+        name?: string;
+        architecture?: { input_modalities?: string[]; output_modalities?: string[] };
+        pricing?: { prompt?: string; completion?: string; image?: string };
+      }) => {
+        let price: string | undefined;
+        if (m.pricing?.prompt) {
+          const inM = Number(m.pricing.prompt) * 1e6;
+          const outM = Number(m.pricing.completion ?? 0) * 1e6;
+          price = `$${inM.toFixed(2)} / $${outM.toFixed(2)} (1M token)`;
+        }
+        return {
+          id: m.id,
+          name: m.name || m.id,
+          inputs: m.architecture?.input_modalities,
+          outputs: m.architecture?.output_modalities,
+          price,
+        };
+      }
+    );
+  }
+  list.sort((a, b) => a.name.localeCompare(b.name));
+  modelCache.set(cacheKey, { at: Date.now(), list });
+  return list;
+}
+
+export function clearModelCache() {
+  modelCache.clear();
+}
+
+export async function testProvider(p: Provider): Promise<string> {
+  if (p.type === "openrouter") {
+    const res = await fetch(`${p.baseUrl}/key`, { headers: oaHeaders(p) });
+    if (!res.ok) throw new Error(await readError(res));
+    const j = await res.json();
+    const d = j.data ?? {};
+    const parts = ["Bağlantı başarılı."];
+    if (typeof d.usage === "number") parts.push(`Kullanım: $${d.usage.toFixed(4)}`);
+    if (typeof d.limit_remaining === "number") parts.push(`Kalan limit: $${d.limit_remaining.toFixed(2)}`);
+    return parts.join(" ");
+  }
+  clearModelCache();
+  const list = await listModels(p);
+  return `Bağlantı başarılı. ${list.length} model bulundu.`;
+}
+
+// ---------- text ----------
+
+export async function chatText(opts: {
+  provider: Provider;
+  model: string;
+  system: string;
+  user: string;
+  images: string[];
+}): Promise<{ text: string; cost: number }> {
+  const { provider: p, model } = opts;
+  if (p.type === "google") {
+    const res = await fetch(`${p.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": p.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: opts.system }] },
+        contents: [{ role: "user", parts: [{ text: opts.user }, ...opts.images.map((u) => ({ inlineData: splitDataUrl(u) }))] }],
+        generationConfig: { responseMimeType: "application/json", temperature: 0.8 },
+      }),
+      signal: AbortSignal.timeout(TEXT_TIMEOUT),
+    });
+    if (!res.ok) throw new Error("Metin modeli hatası " + (await readError(res)));
+    const j = await res.json();
+    const text = (j.candidates?.[0]?.content?.parts ?? []).map((x: { text?: string }) => x.text ?? "").join("");
+    return { text, cost: 0 };
+  }
+  const body: Record<string, unknown> = {
+    model,
+    temperature: 0.8,
+    messages: [
+      { role: "system", content: opts.system },
+      {
+        role: "user",
+        content: [{ type: "text", text: opts.user }, ...opts.images.map((u) => ({ type: "image_url", image_url: { url: u } }))],
+      },
+    ],
+  };
+  if (p.type === "openrouter") body.usage = { include: true };
+  const res = await fetch(`${p.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: oaHeaders(p),
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TEXT_TIMEOUT),
+  });
+  if (!res.ok) throw new Error("Metin modeli hatası " + (await readError(res)));
+  const j = await res.json();
+  if (j.error) throw new Error("Metin modeli hatası: " + (j.error.message ?? JSON.stringify(j.error)));
+  return { text: messageText(j.choices?.[0]?.message?.content), cost: Number(j.usage?.cost ?? 0) || 0 };
+}
+
+// ---------- image ----------
+
+async function imageFromUrl(url: string): Promise<Buffer> {
+  if (url.startsWith("data:")) return dataUrlToBuffer(url);
+  const res = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+  if (!res.ok) throw new Error("Üretilen görsel indirilemedi.");
+  return Buffer.from(await res.arrayBuffer());
+}
+
+export async function generateImage(opts: {
+  provider: Provider;
+  model: string;
+  prompt: string;
+  images: string[];
+  aspect: string;
+}): Promise<{ image: Buffer; cost: number }> {
+  const { provider: p, model } = opts;
+  if (p.type === "google") {
+    const res = await fetch(`${p.baseUrl}/models/${encodeURIComponent(model)}:generateContent`, {
+      method: "POST",
+      headers: { "x-goog-api-key": p.apiKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: opts.prompt }, ...opts.images.map((u) => ({ inlineData: splitDataUrl(u) }))] }],
+        generationConfig: { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: opts.aspect } },
+      }),
+      signal: AbortSignal.timeout(IMAGE_TIMEOUT),
+    });
+    if (!res.ok) throw new Error("Görsel modeli hatası " + (await readError(res)));
+    const j = await res.json();
+    const parts = j.candidates?.[0]?.content?.parts ?? [];
+    const imgPart = parts.find((x: { inlineData?: { data?: string } }) => x.inlineData?.data);
+    if (!imgPart) {
+      const txt = parts.map((x: { text?: string }) => x.text ?? "").join(" ").trim();
+      throw new Error("Model görsel döndürmedi." + (txt ? ` Model yanıtı: ${txt.slice(0, 300)}` : ""));
+    }
+    return { image: Buffer.from(imgPart.inlineData.data, "base64"), cost: 0 };
+  }
+
+  // Image-only models (e.g. Flux) need modalities ["image"]; Gemini-like need ["image","text"].
+  let modalities = ["image", "text"];
+  try {
+    const info = (await listModels(p)).find((m) => m.id === model);
+    if (info?.outputs && !info.outputs.includes("text")) modalities = ["image"];
+  } catch {}
+
+  const body: Record<string, unknown> = {
+    model,
+    modalities,
+    image_config: { aspect_ratio: opts.aspect },
+    messages: [
+      {
+        role: "user",
+        content: [{ type: "text", text: opts.prompt }, ...opts.images.map((u) => ({ type: "image_url", image_url: { url: u } }))],
+      },
+    ],
+  };
+  if (p.type === "openrouter") body.usage = { include: true };
+  const res = await fetch(`${p.baseUrl}/chat/completions`, {
+    method: "POST",
+    headers: oaHeaders(p),
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(IMAGE_TIMEOUT),
+  });
+  if (!res.ok) throw new Error("Görsel modeli hatası " + (await readError(res)));
+  const j = await res.json();
+  if (j.error) throw new Error("Görsel modeli hatası: " + (j.error.message ?? JSON.stringify(j.error)));
+  const msg = j.choices?.[0]?.message ?? {};
+  let url: string | undefined = msg.images?.[0]?.image_url?.url;
+  if (!url && Array.isArray(msg.content)) {
+    url = msg.content.find((c: { type?: string }) => c.type === "image_url")?.image_url?.url;
+  }
+  if (!url) {
+    const txt = messageText(msg.content).trim();
+    throw new Error("Model görsel döndürmedi." + (txt ? ` Model yanıtı: ${txt.slice(0, 300)}` : ""));
+  }
+  return { image: await imageFromUrl(url), cost: Number(j.usage?.cost ?? 0) || 0 };
+}

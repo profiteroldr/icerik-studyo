@@ -1,0 +1,219 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { api } from "./api";
+import AssetPicker from "./AssetPicker";
+import type { Asset, Business } from "./types";
+import { LOGO_POSITIONS } from "@/lib/content";
+
+type Form = Omit<Business, "id" | "assets" | "job_count" | "logo_file" | "logo_asset_id"> & { logo_asset_id: number | null };
+
+const EMPTY: Form = {
+  name: "",
+  sector: "",
+  description: "",
+  phone: "",
+  email: "",
+  instagram: "",
+  website: "",
+  address: "",
+  colors: [],
+  tone: "",
+  audience: "",
+  avoid: "",
+  logo_asset_id: null,
+  logo_position: "sag-ust",
+};
+
+const TONES = ["Samimi", "Kurumsal", "Premium / lüks", "Enerjik", "Sade ve minimal", "Esprili", "Güven veren"];
+
+export default function BusinessEditor({ id }: { id: number | null }) {
+  const router = useRouter();
+  const [form, setForm] = useState<Form>(EMPTY);
+  const [assets, setAssets] = useState<Asset[]>([]);
+  const [loaded, setLoaded] = useState(id === null);
+  const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (id === null) return;
+    api<Business & { assets: Asset[] }>(`/api/businesses/${id}`)
+      .then((b) => {
+        const { assets: a, ...rest } = b;
+        setForm({ ...EMPTY, ...rest });
+        setAssets(a);
+        setLoaded(true);
+      })
+      .catch((e) => setMsg({ t: "err", m: e.message }));
+  }, [id]);
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
+
+  async function save() {
+    setBusy(true);
+    setMsg(null);
+    try {
+      if (id === null) {
+        const r = await api<{ id: number }>("/api/businesses", { body: form });
+        router.replace(`/isletmeler/${r.id}?yeni=1`);
+        return;
+      }
+      await api(`/api/businesses/${id}`, { method: "PUT", body: form });
+      setMsg({ t: "ok", m: "Kaydedildi." });
+    } catch (e) {
+      setMsg({ t: "err", m: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    if (!confirm(`"${form.name}" ve tüm görselleri/içerikleri kalıcı olarak silinsin mi?`)) return;
+    await api(`/api/businesses/${id}`, { method: "DELETE" });
+    router.replace("/isletmeler");
+  }
+
+  async function setDefaultLogo(aid: number) {
+    set("logo_asset_id", aid);
+    await api(`/api/businesses/${id}`, { method: "PUT", body: { logo_asset_id: aid } }).catch(() => {});
+  }
+
+  async function deleteAsset(aid: number) {
+    try {
+      await api(`/api/assets/${aid}`, { method: "DELETE" });
+      setAssets((a) => a.filter((x) => x.id !== aid));
+      if (form.logo_asset_id === aid) set("logo_asset_id", null);
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  }
+
+  function onUploaded(created: Asset[]) {
+    setAssets((a) => [...created, ...a]);
+    if (created[0]?.kind === "logo" && !form.logo_asset_id) set("logo_asset_id", created[0].id);
+  }
+
+  if (!loaded) return <div className="muted">{msg?.m ?? "Yükleniyor…"}</div>;
+
+  const text = (k: keyof Form, label: string, ph = "") => (
+    <label className="field">
+      <span>{label}</span>
+      <input value={form[k] as string} onChange={(e) => set(k, e.target.value as never)} placeholder={ph} />
+    </label>
+  );
+
+  return (
+    <div style={{ maxWidth: 900 }}>
+      <div className="row between" style={{ marginBottom: 20 }}>
+        <h1 style={{ margin: 0 }}>{id === null ? "Yeni işletme" : form.name || "İşletme"}</h1>
+        <div className="row">
+          {id !== null && <button className="btn danger" onClick={remove}>Sil</button>}
+          <button className="btn primary" onClick={save} disabled={busy}>{id === null ? "Oluştur" : "Kaydet"}</button>
+        </div>
+      </div>
+      {msg && <div className={`msg ${msg.t}`} style={{ marginBottom: 16 }}>{msg.m}</div>}
+
+      <div className="card stack">
+        <h2>Temel bilgiler</h2>
+        <div className="grid2">
+          {text("name", "İşletme adı *")}
+          {text("sector", "Sektör", "Örn: kumaş toptan ve perakende")}
+        </div>
+        <label className="field">
+          <span>Hizmet / ürünler hakkında kısa bilgi</span>
+          <textarea value={form.description} onChange={(e) => set("description", e.target.value)} rows={3} />
+        </label>
+      </div>
+
+      <div className="card stack">
+        <h2>İletişim</h2>
+        <div className="grid2">
+          {text("phone", "Telefon")}
+          {text("email", "E-posta")}
+          {text("instagram", "Instagram kullanıcı adı", "@kullaniciadi")}
+          {text("website", "Web sitesi")}
+        </div>
+        {text("address", "Adres")}
+      </div>
+
+      <div className="card stack">
+        <h2>Marka kimliği</h2>
+        <div>
+          <label className="field"><span>Marka renkleri (HEX)</span></label>
+          <div className="colors">
+            {form.colors.map((c, i) => (
+              <div className="color" key={i}>
+                <input
+                  type="color"
+                  value={/^#[0-9a-fA-F]{6}$/.test(c) ? c : "#000000"}
+                  onChange={(e) => set("colors", form.colors.map((x, j) => (j === i ? e.target.value.toUpperCase() : x)))}
+                />
+                <input
+                  type="text"
+                  value={c}
+                  onChange={(e) => set("colors", form.colors.map((x, j) => (j === i ? e.target.value : x)))}
+                />
+                <button title="Kaldır" onClick={() => set("colors", form.colors.filter((_, j) => j !== i))}>×</button>
+              </div>
+            ))}
+            {form.colors.length < 6 && (
+              <button className="btn small" onClick={() => set("colors", [...form.colors, "#000000"])}>+ Renk</button>
+            )}
+          </div>
+          <div className="muted small" style={{ marginTop: 6 }}>İlk renk, iletişim şeridinin rengi olarak da kullanılır.</div>
+        </div>
+        <div className="grid2">
+          <label className="field">
+            <span>Ses tonu</span>
+            <input list="tones" value={form.tone} onChange={(e) => set("tone", e.target.value)} />
+            <datalist id="tones">{TONES.map((t) => <option key={t} value={t} />)}</datalist>
+          </label>
+          {text("audience", "Hedef kitle", "Örn: 25-45 yaş kadın, butik sahipleri")}
+        </div>
+        <label className="field">
+          <span>Kullanılmayacaklar</span>
+          <textarea value={form.avoid} onChange={(e) => set("avoid", e.target.value)} rows={2} placeholder="Örn: kırmızı renk, &quot;ucuz&quot; kelimesi, emoji" />
+        </label>
+      </div>
+
+      <div className="card stack">
+        <h2>Logo</h2>
+        {id === null ? (
+          <div className="muted">Logo ve görselleri işletmeyi oluşturduktan sonra yükleyebilirsiniz.</div>
+        ) : (
+          <>
+            <AssetPicker
+              businessId={id}
+              kind="logo"
+              assets={assets}
+              onUploaded={onUploaded}
+              onDelete={deleteAsset}
+              defaultId={form.logo_asset_id}
+              onSetDefault={setDefaultLogo}
+            />
+            <label className="field" style={{ maxWidth: 260 }}>
+              <span>Logo konumu (sistem yerleştirdiğinde)</span>
+              <select value={form.logo_position} onChange={(e) => set("logo_position", e.target.value)}>
+                {LOGO_POSITIONS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+              </select>
+            </label>
+          </>
+        )}
+      </div>
+
+      {id !== null && (
+        <div className="card stack">
+          <h2>Görsel kütüphanesi</h2>
+          <h3>Ürün</h3>
+          <AssetPicker businessId={id} kind="product" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} />
+          <h3 style={{ marginTop: 8 }}>Model</h3>
+          <AssetPicker businessId={id} kind="model" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} />
+        </div>
+      )}
+
+      <div className="row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
+        <button className="btn primary" onClick={save} disabled={busy}>{id === null ? "Oluştur" : "Kaydet"}</button>
+      </div>
+    </div>
+  );
+}

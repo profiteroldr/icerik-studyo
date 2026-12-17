@@ -1,0 +1,22 @@
+import { getDb } from "@/lib/db";
+import { HttpError, intParam, json, route } from "@/lib/http";
+import { fileInUse, getBusiness, getJob } from "@/lib/repo";
+import { deleteDataFile } from "@/lib/storage";
+
+type Ctx = { params: Promise<{ id: string }> };
+
+export const GET = route<Ctx>(async (_req, { params }) => {
+  const job = getJob(intParam((await params).id));
+  if (!job) throw new HttpError(404, "İçerik bulunamadı.");
+  return json({ ...job, business_name: getBusiness(job.business_id)?.name ?? "" });
+});
+
+export const DELETE = route<Ctx>(async (_req, { params }) => {
+  const id = intParam((await params).id);
+  const job = getJob(id);
+  if (!job) throw new HttpError(404, "İçerik bulunamadı.");
+  if (job.status === "running" || job.status === "queued") throw new HttpError(400, "Üretim sürerken silinemez.");
+  getDb().prepare("DELETE FROM jobs WHERE id = ?").run(id);
+  for (const f of [job.output_file, job.raw_file]) if (f && !fileInUse(f)) deleteDataFile(f);
+  return json({ ok: true });
+});

@@ -1,0 +1,122 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import { api, fileUrl, fmtDate, money } from "./api";
+import JobResult from "./JobResult";
+import type { Business, Job } from "./types";
+import { contentTypeLabel } from "@/lib/content";
+
+const PAGE = 48;
+
+export default function ArchiveView() {
+  const [businesses, setBusinesses] = useState<Business[]>([]);
+  const [bid, setBid] = useState<string>("");
+  const [items, setItems] = useState<Job[]>([]);
+  const [total, setTotal] = useState(0);
+  const [open, setOpen] = useState<number | null>(null);
+  const [stats, setStats] = useState<{ month: { n: number; cost: number }; total: { n: number; cost: number } } | null>(null);
+  const [err, setErr] = useState("");
+
+  const load = useCallback(
+    async (offset = 0) => {
+      try {
+        const q = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
+        if (bid) q.set("business_id", bid);
+        const r = await api<{ total: number; items: Job[] }>(`/api/jobs?${q}`);
+        setTotal(r.total);
+        setItems((prev) => (offset ? [...prev, ...r.items] : r.items));
+      } catch (e) {
+        setErr((e as Error).message);
+      }
+    },
+    [bid]
+  );
+
+  useEffect(() => {
+    api<Business[]>("/api/businesses").then(setBusinesses).catch(() => {});
+    api<typeof stats>("/api/stats").then(setStats).catch(() => {});
+  }, []);
+  useEffect(() => {
+    load(0);
+  }, [load]);
+
+  // refresh tiles that are still running
+  useEffect(() => {
+    if (!items.some((j) => j.status === "queued" || j.status === "running")) return;
+    const t = setTimeout(() => load(0), 4000);
+    return () => clearTimeout(t);
+  }, [items, load]);
+
+  return (
+    <div>
+      <div className="row between" style={{ marginBottom: 20 }}>
+        <h1 style={{ margin: 0 }}>Arşiv</h1>
+        {stats && (
+          <div className="muted small">
+            Bu ay: {stats.month.n} içerik · {money(stats.month.cost)} &nbsp;|&nbsp; Toplam: {stats.total.n} içerik · {money(stats.total.cost)}
+          </div>
+        )}
+      </div>
+      <div className="row" style={{ marginBottom: 16 }}>
+        <select value={bid} onChange={(e) => setBid(e.target.value)} style={{ maxWidth: 300 }}>
+          <option value="">Tüm işletmeler</option>
+          {businesses.map((b) => (
+            <option key={b.id} value={b.id}>{b.name}</option>
+          ))}
+        </select>
+        <span className="muted small">{total} kayıt</span>
+      </div>
+      {err && <div className="msg err">{err}</div>}
+      {items.length === 0 ? (
+        <div className="card muted">Henüz içerik yok.</div>
+      ) : (
+        <div className="gallery">
+          {items.map((j) => (
+            <div key={j.id} className="tile" onClick={() => setOpen(j.id)}>
+              <div className="img">
+                {j.output_file ? <img src={fileUrl(j.output_file)} alt="" loading="lazy" /> : j.status === "failed" ? "Başarısız" : "Üretiliyor…"}
+              </div>
+              <div className="meta">
+                <div className="row between">
+                  <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", maxWidth: 120 }}>{j.business_name}</strong>
+                  <span className={`badge ${j.status}`}>{j.status === "done" ? j.aspect : j.status === "failed" ? "Hata" : "Sürüyor"}</span>
+                </div>
+                <div className="muted">
+                  {contentTypeLabel(j.content_type)}
+                  {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : ""} · {fmtDate(j.created_at)}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {items.length < total && (
+        <div style={{ textAlign: "center", marginTop: 20 }}>
+          <button className="btn" onClick={() => load(items.length)}>Daha fazla göster</button>
+        </div>
+      )}
+      {open && (
+        <div className="modal-bg" onClick={() => setOpen(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="row between" style={{ marginBottom: 14 }}>
+              <h2 style={{ margin: 0 }}>İçerik #{open}</h2>
+              <button className="btn small" onClick={() => setOpen(null)}>Kapat</button>
+            </div>
+            <div style={{ maxWidth: 560, margin: "0 auto" }}>
+              <JobResult
+                jobId={open}
+                onJobChange={(id) => {
+                  setOpen(id);
+                  load(0);
+                }}
+                onDeleted={() => {
+                  setOpen(null);
+                  load(0);
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
