@@ -1,5 +1,5 @@
 import { HttpError, json, route } from "@/lib/http";
-import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, cleanExtras, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 import { getAsset, getBusiness, getJob } from "@/lib/repo";
 import { createJob, createSeries } from "@/lib/jobs";
 import { getModelSettings, getProfileRow } from "@/lib/settings";
@@ -57,6 +57,7 @@ export const POST = route(async (req) => {
     note: String(b.note ?? "").slice(0, 4000),
     asset_ids: assetIds,
     plan: copiedPlan,
+    extras: cleanExtras(b.extras),
     plan_source: planSource,
     ref_job_id: refJobId,
   };

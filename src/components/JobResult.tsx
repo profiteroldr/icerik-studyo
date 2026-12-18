@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
-import type { Job, Plan } from "./types";
+import type { Extras, Job, Plan } from "./types";
+import ExtrasFields from "./ExtrasFields";
 import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, TEXT_POSITIONS } from "@/lib/content";
 
 function fullCaption(j: { caption: string; hashtags: string[] }) {
@@ -101,11 +102,13 @@ function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () =>
 
 function RetextForm({ job, onDone }: { job: Job; onDone: (id: number) => void }) {
   const [t, setT] = useState({ headline: job.plan?.headline ?? "", subtext: job.plan?.subtext ?? "", cta: job.plan?.cta ?? "", position: job.text_position });
+  const [ex, setEx] = useState<Extras>(job.extras ?? {});
+  const sys = job.text_mode === "system";
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
     try {
-      const r = await api<{ id: number }>(`/api/jobs/${job.id}/retext`, { body: t });
+      const r = await api<{ id: number }>(`/api/jobs/${job.id}/retext`, { body: { ...t, extras: ex } });
       onDone(r.id);
     } catch (e) {
       alert((e as Error).message);
@@ -115,18 +118,25 @@ function RetextForm({ job, onDone }: { job: Job; onDone: (id: number) => void })
   }
   return (
     <div className="stack" style={{ gap: 0 }}>
-      <label className="field"><span>Başlık</span><input value={t.headline} onChange={(e) => setT({ ...t, headline: e.target.value })} /></label>
-      <div className="grid2" style={{ marginTop: 8 }}>
-        <label className="field"><span>Destek metni</span><input value={t.subtext} onChange={(e) => setT({ ...t, subtext: e.target.value })} /></label>
-        <label className="field"><span>CTA</span><input value={t.cta} onChange={(e) => setT({ ...t, cta: e.target.value })} /></label>
+      {sys && (
+        <>
+          <label className="field"><span>Başlık</span><input value={t.headline} onChange={(e) => setT({ ...t, headline: e.target.value })} /></label>
+          <div className="grid2" style={{ marginTop: 8 }}>
+            <label className="field"><span>Destek metni</span><input value={t.subtext} onChange={(e) => setT({ ...t, subtext: e.target.value })} /></label>
+            <label className="field"><span>CTA</span><input value={t.cta} onChange={(e) => setT({ ...t, cta: e.target.value })} /></label>
+          </div>
+          <div className="seg" style={{ marginTop: 8 }}>
+            {TEXT_POSITIONS.map((p) => (
+              <button key={p.id} className={t.position === p.id ? "on" : ""} onClick={() => setT({ ...t, position: p.id })}>{p.label}</button>
+            ))}
+          </div>
+        </>
+      )}
+      <div style={{ marginTop: sys ? 12 : 0 }}>
+        <ExtrasFields value={ex} onChange={setEx} />
       </div>
-      <div className="row" style={{ marginTop: 8 }}>
-        <div className="seg">
-          {TEXT_POSITIONS.map((p) => (
-            <button key={p.id} className={t.position === p.id ? "on" : ""} onClick={() => setT({ ...t, position: p.id })}>{p.label}</button>
-          ))}
-        </div>
-        <button className="btn" onClick={save} disabled={busy}>{busy ? "Basılıyor…" : "Metni yeniden bas (ücretsiz)"}</button>
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="btn" onClick={save} disabled={busy}>{busy ? "Basılıyor…" : "Yeniden bas (ücretsiz)"}</button>
       </div>
     </div>
   );
@@ -347,9 +357,9 @@ export default function JobResult({
         {job.plan && (
           <button className={panel === "plan" ? "on" : ""} onClick={() => setPanel(panel === "plan" ? "" : "plan")}>Planı göster</button>
         )}
-        {job.text_mode === "system" && (
-          <button className={panel === "text" ? "on" : ""} onClick={() => setPanel(panel === "text" ? "" : "text")}>Metni düzenle (ücretsiz)</button>
-        )}
+        <button className={panel === "text" ? "on" : ""} onClick={() => setPanel(panel === "text" ? "" : "text")}>
+          {job.text_mode === "system" ? "Metni / öğeleri düzenle (ücretsiz)" : "Grafik öğeleri düzenle (ücretsiz)"}
+        </button>
         <button className={panel === "revise" ? "on" : ""} onClick={() => setPanel(panel === "revise" ? "" : "revise")}>Görseli revize et</button>
         <button className={panel === "caption" ? "on" : ""} onClick={() => setPanel(panel === "caption" ? "" : "caption")}>Açıklamayı yenile</button>
         <button disabled={busy} onClick={() => startFollowUp(`/api/jobs/${job.id}/regenerate`, {})} title="Metin modeline gitmeden aynı planla yeni görsel">

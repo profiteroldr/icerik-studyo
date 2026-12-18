@@ -25,6 +25,28 @@ export default function ArchiveView() {
     byProfile: { name: string; n: number; cost: number }[];
   } | null>(null);
   const [err, setErr] = useState("");
+  const [selecting, setSelecting] = useState(false);
+  const [sel, setSel] = useState<number[]>([]);
+  const [exporting, setExporting] = useState(false);
+
+  async function exportZip(ids: number[]) {
+    setExporting(true);
+    try {
+      const res = await fetch("/api/export", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ids }) });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error || "İndirme başarısız.");
+      const blob = await res.blob();
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1] ?? "icerikler.zip";
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setExporting(false);
+    }
+  }
 
   const load = useCallback(
     async (offset = 0) => {
@@ -86,6 +108,20 @@ export default function ArchiveView() {
         </select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ara: başlık, açıklama, not…" style={{ maxWidth: 300 }} />
         <span className="muted small">{total} kayıt</span>
+        <div className="row" style={{ marginLeft: "auto", gap: 6 }}>
+          {selecting ? (
+            <>
+              <button className="btn small" onClick={() => setSel(items.filter((j) => j.status === "done").map((j) => j.id))}>Görünenlerin tümü</button>
+              <button className="btn small" onClick={() => setSel([])}>Temizle</button>
+              <button className="btn small primary" disabled={!sel.length || exporting} onClick={() => exportZip(sel)}>
+                {exporting ? "Hazırlanıyor…" : `Seçilenleri indir (${sel.length})`}
+              </button>
+              <button className="btn small" onClick={() => { setSelecting(false); setSel([]); }}>Vazgeç</button>
+            </>
+          ) : (
+            <button className="btn small" onClick={() => setSelecting(true)}>Toplu indir</button>
+          )}
+        </div>
       </div>
       {err && <div className="msg err">{err}</div>}
       {items.length === 0 ? (
@@ -93,7 +129,16 @@ export default function ArchiveView() {
       ) : (
         <div className="gallery">
           {items.map((j) => (
-            <div key={j.id} className="tile" onClick={() => setOpen(j.id)}>
+            <div
+              key={j.id}
+              className={`tile ${selecting && sel.includes(j.id) ? "picked" : ""}`}
+              onClick={() => {
+                if (!selecting) return setOpen(j.id);
+                if (j.status !== "done") return;
+                setSel((x) => (x.includes(j.id) ? x.filter((y) => y !== j.id) : [...x, j.id]));
+              }}
+            >
+              {selecting && j.status === "done" && <span className="selbox">{sel.includes(j.id) ? "✓" : ""}</span>}
               <div className="img">
                 {j.output_file ? <img src={fileUrl(j.output_file)} alt="" loading="lazy" /> : j.status === "failed" ? "Başarısız" : j.status === "awaiting" ? "Plan onay bekliyor" : "Üretiliyor…"}
               </div>

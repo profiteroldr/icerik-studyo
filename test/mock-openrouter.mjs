@@ -25,6 +25,27 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(code, { "Content-Type": "application/json" });
     res.end(JSON.stringify(obj));
   };
+  // --- fake e-commerce pages for the product import test ---
+  if (req.url.startsWith("/shop/")) {
+    if (req.url === "/shop/blocked") { res.writeHead(403); return res.end("no"); }
+    if (req.url === "/shop/img.jpg" || req.url === "/shop/img2.jpg") {
+      const png = await fakeImage("1:1", "");
+      res.writeHead(200, { "Content-Type": "image/png" });
+      return res.end(png);
+    }
+    if (req.url === "/shop/redirect") { res.writeHead(302, { Location: "/shop/urun" }); return res.end(); }
+    if (req.url === "/shop/urun") {
+      const ld = { "@context": "https://schema.org", "@graph": [{ "@type": "WebPage" }, { "@type": "Product", name: "Keten Kumaş &amp; Bej", description: "<p>%100 keten, 280 cm en.</p>", image: ["/shop/img.jpg", { "@type": "ImageObject", url: "http://localhost:4010/shop/img2.jpg" }], offers: { "@type": "Offer", price: "249.90", priceCurrency: "TRY" } }] };
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      return res.end(`<html><head><title>Ürün</title><script type="application/ld+json">${JSON.stringify(ld)}</script></head><body></body></html>`);
+    }
+    if (req.url === "/shop/og") {
+      const html = `<html><head><meta charset="windows-1254"><meta property="og:title" content="Pamuklu Gömlek – Şık"><meta property="og:image" content="/shop/img.jpg"><meta property="product:price:amount" content="1299"><meta property="product:price:currency" content="TRY"></head></html>`;
+      res.writeHead(200, { "Content-Type": "text/html" });
+      const fs = await import("fs");
+      return res.end(fs.existsSync("/tmp/og1254.html") ? fs.readFileSync("/tmp/og1254.html") : html);
+    }
+  }
   if (req.url.startsWith("/v1beta")) {
     if (req.headers["x-goog-api-key"] !== "g-key") return send(403, { error: { message: "API key not valid" } });
     if (req.method === "GET") return send(200, { models: [

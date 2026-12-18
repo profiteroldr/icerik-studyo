@@ -4,8 +4,8 @@ import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS
 import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
 import { readDataFile, saveOutput, toDataUrl } from "./storage";
-import { composeFinal, contactItems, OverlayText } from "./overlay";
-import { Asset, Business, getAsset, getBusiness, getJob, Job, Plan, updateJob } from "./repo";
+import { composeFinal, contactItems, cornersEn, OverlayText, planCorners } from "./overlay";
+import { Asset, Business, Extras, getAsset, getBusiness, getJob, Job, Plan, updateJob } from "./repo";
 
 export type NewJob = {
   business_id: number;
@@ -25,6 +25,7 @@ export type NewJob = {
   plan?: Plan | null;
   plan_source?: "ai" | "copy" | "reference";
   ref_job_id?: number | null;
+  extras?: Extras;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -39,8 +40,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
         text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name,
-        composition, extra_story, series_id, series_index, plan_source, ref_job_id)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -64,7 +65,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
       series?.id ?? null,
       series?.index ?? null,
       input.plan_source ?? (input.plan ? "copy" : "ai"),
-      input.ref_job_id ?? null
+      input.ref_job_id ?? null,
+      JSON.stringify(input.extras ?? {})
     );
   const id = Number(info.lastInsertRowid);
   if (input.plan) updateJob(id, { plan: input.plan, caption: input.plan.caption, hashtags: input.plan.hashtags });
@@ -113,6 +115,7 @@ export function regenerateJob(parentId: number): number {
     profile_id: p.profile_id,
     composition: p.composition,
     extra_story: !!p.extra_story,
+    extras: p.extras,
     plan: p.plan,
     note: p.note,
     asset_ids: p.asset_ids,
@@ -327,6 +330,16 @@ function feedbackBlock(b: Business, contentType: string): string {
   return lines.join("\n");
 }
 
+function extrasLine(job: Job): string {
+  const e = job.extras ?? {};
+  const parts: string[] = [];
+  if (e.price) parts.push(`fiyat etiketi "${e.price}"`);
+  if (e.discount) parts.push(`indirim rozeti "${e.discount}"`);
+  if (e.ribbon) parts.push(`köşe bandı "${e.ribbon}"`);
+  if (!parts.length) return "";
+  return `SİSTEM ÖĞELERİ: Görsele sistem tarafından ${parts.join(", ")} eklenecek. Başlıkta bunları tekrar etmen gerekmez; açıklamada kullanabilirsin. image_prompt'ta bunları çizdirme.`;
+}
+
 /** A past plan given as an example (structure/tone), rewritten for the new products and note. */
 function referenceBlock(job: Job): string {
   if (job.plan_source !== "reference" || !job.ref_job_id) return "";
@@ -393,6 +406,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
   const user = [
     `GÖRSEL BOYUTU: ${asp.id} (${asp.w}x${asp.h})${job.extra_story ? " – aynı görselden 9:16 hikâye sürümü de çıkarılacak; ana öğe ortada ve kenarlarda pay bırakılmalı." : ""}`,
     compLine,
+    extrasLine(job),
     `METİN: ${textLine}`,
     `LOGO: ${logoLine}`,
     `İLETİŞİM: ${contactLine}`,
@@ -549,6 +563,12 @@ function imagePrompt(plan: Plan, job: Job, b: Business, refs: Asset[], contacts:
     lines.push("");
   }
   for (const r of dislikeRules(b).en) lines.push(r);
+  const ex = job.extras ?? {};
+  if (ex.price || ex.discount || ex.ribbon) {
+    const logoCorner = job.logo_mode === "overlay" && logo ? b.logo_position : null;
+    const corners = Object.values(planCorners({ logoCorner, textPosition: job.text_mode === "system" ? job.text_position : null, extras: ex }));
+    lines.push(`Keep the ${cornersEn(corners)} corner area(s) free of important details – graphic badges will be added there. Do not draw any price tags, badges or stickers yourself.`);
+  }
   if (job.extra_story) lines.push("Keep the main subject centered with generous safe margins on all sides (the image will also be reused in a taller format).");
   if (job.logo_mode === "overlay" && logo) lines.push(`Keep the ${POSITION_EN[b.logo_position] ?? "top-right corner"} clean; do not draw any logo.`);
   if (job.logo_mode === "none" || !logo) lines.push("Do not draw any logo, watermark or brand mark.");
@@ -579,6 +599,8 @@ async function finalize(job: Job, b: Business, raw: Buffer, plan: Plan, rawFileE
     barColor: b.colors[0],
     fontId: b.font,
     text: overlayTextFor(job, plan, b),
+    extras: job.extras,
+    colors: b.colors,
   });
   const rawFile = rawFileExisting ?? (await saveOutput(raw, "-raw"));
   const outFile = await saveOutput(final);
@@ -703,8 +725,8 @@ export async function deriveSize(parentId: number, aspect: string, internal = fa
   const info = getDb()
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
-        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file, profile_id, profile_name, composition)
-       VALUES (?, 'resize', ?, 'running', 'Boyut hazırlanıyor', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file, profile_id, profile_name, composition, extras)
+       VALUES (?, 'resize', ?, 'running', 'Boyut hazırlanıyor', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       parent.business_id,
@@ -726,7 +748,8 @@ export async function deriveSize(parentId: number, aspect: string, internal = fa
       parent.raw_file,
       parent.profile_id,
       parent.profile_name,
-      parent.composition
+      parent.composition,
+      JSON.stringify(parent.extras ?? {})
     );
   const id = Number(info.lastInsertRowid);
   try {
@@ -779,19 +802,26 @@ async function runCaption(job: Job, b: Business): Promise<"done"> {
 }
 
 /** Re-stamp edited text on the same AI image – no AI call, no cost. */
-export async function retextJob(parentId: number, t: { headline: string; subtext: string; cta: string; position?: string }): Promise<number> {
+export async function retextJob(
+  parentId: number,
+  t: { headline: string; subtext: string; cta: string; position?: string; extras?: Extras }
+): Promise<number> {
   const parent = getJob(parentId);
   if (!parent || parent.status !== "done" || !parent.raw_file || !parent.plan) throw new Error("Tamamlanmış içerik bulunamadı.");
-  if (parent.text_mode !== "system") throw new Error("Bu içerikte metni yapay zekâ yazdığı için ücretsiz düzenleme yapılamaz; revize kullanın.");
+  // Text fields only matter when the system stamps the text; badges/frame work in every mode.
   const b = getBusiness(parent.business_id);
   if (!b) throw new Error("İşletme bulunamadı.");
   const position = TEXT_POSITIONS.some((p) => p.id === t.position) ? t.position! : parent.text_position;
-  const plan: Plan = { ...parent.plan, headline: t.headline.trim(), subtext: t.subtext.trim(), cta: t.cta.trim() };
+  const plan: Plan =
+    parent.text_mode === "system"
+      ? { ...parent.plan, headline: t.headline.trim(), subtext: t.subtext.trim(), cta: t.cta.trim() }
+      : parent.plan;
   const info = getDb()
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
-        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file, profile_id, profile_name)
-       VALUES (?, 'retext', ?, 'running', 'Metin basılıyor', ?, ?, ?, ?, ?, 'system', ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file, profile_id, profile_name,
+        composition, extras)
+       VALUES (?, 'retext', ?, 'running', 'Metin basılıyor', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       parent.business_id,
@@ -801,6 +831,7 @@ export async function retextJob(parentId: number, t: { headline: string; subtext
       parent.logo_mode,
       parent.contact_mode,
       parent.logo_asset_id,
+      parent.text_mode,
       position,
       parent.note,
       JSON.stringify(parent.asset_ids),
@@ -811,7 +842,9 @@ export async function retextJob(parentId: number, t: { headline: string; subtext
       parent.image_model,
       parent.raw_file,
       parent.profile_id,
-      parent.profile_name
+      parent.profile_name,
+      parent.composition,
+      JSON.stringify(t.extras ?? parent.extras ?? {})
     );
   const id = Number(info.lastInsertRowid);
   try {
@@ -850,7 +883,9 @@ export function analyzeAssets(ids: number[]) {
           reasoning: "low",
           maxTokens: 600,
         });
-        const desc = text.replace(/\s+/g, " ").trim().slice(0, 400);
+        const ai = text.replace(/\s+/g, " ").trim().slice(0, 400);
+        // Imported products keep their name/price in front of the AI description.
+        const desc = [a.base_description.trim(), ai].filter(Boolean).join(" – ").slice(0, 600);
         getDb().prepare("UPDATE assets SET description = ?, analysis_status = ? WHERE id = ?").run(desc, desc ? "done" : "failed", id);
         setSetting("cost.analysis", String(Number(getSetting("cost.analysis") ?? 0) + cost));
       } catch (e) {

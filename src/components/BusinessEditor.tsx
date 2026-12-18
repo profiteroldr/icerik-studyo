@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "./api";
 import AssetPicker from "./AssetPicker";
+import ImportModal from "./ImportModal";
 import type { Asset, Business } from "./types";
 import { LOGO_POSITIONS } from "@/lib/content";
 
@@ -52,6 +53,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
   const [busy, setBusy] = useState(false);
   const [fonts, setFonts] = useState<FontInfo[]>([]);
   const [styleBusy, setStyleBusy] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   useEffect(() => {
     api<{ fonts: FontInfo[] }>("/api/settings").then((s) => setFonts(s.fonts)).catch(() => {});
@@ -306,6 +308,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
         <div className="card stack">
           <div className="row between">
             <h2 style={{ margin: 0 }}>Görsel kütüphanesi</h2>
+            <button className="btn small" onClick={() => setShowImport(true)}>Ürün linkinden ekle</button>
             {assets.some((a) => a.kind !== "logo" && !a.description.trim() && a.analysis_status !== "pending") && (
               <button
                 className="btn small"
@@ -333,6 +336,16 @@ export default function BusinessEditor({ id }: { id: number | null }) {
       <div className="row" style={{ marginTop: 16, justifyContent: "flex-end" }}>
         <button className="btn primary" onClick={save} disabled={busy}>{id === null ? "Oluştur" : "Kaydet"}</button>
       </div>
+      {showImport && id !== null && (
+        <ImportModal
+          businessId={id}
+          onClose={() => setShowImport(false)}
+          onDone={(r) => {
+            onUploaded(r.assets);
+            setShowImport(false);
+          }}
+        />
+      )}
     </div>
   );
 }

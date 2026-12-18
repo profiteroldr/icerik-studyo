@@ -23,6 +23,9 @@ export type Business = {
   updated_at: string;
 };
 
+/** System-stamped graphic elements (no AI). */
+export type Extras = { price?: string; discount?: string; ribbon?: string; frame?: boolean };
+
 export type BusinessDefaults = Partial<{
   content_type: string;
   aspect: string;
@@ -46,6 +49,8 @@ export type Asset = {
   description: string;
   analysis_status: string;
   warning: string;
+  source_url: string;
+  base_description: string;
   created_at: string;
 };
 
@@ -77,6 +82,7 @@ export type Job = {
   extra_story: number;
   plan_source: string;
   ref_job_id: number | null;
+  extras: Extras;
   note: string;
   revise_note: string;
   asset_ids: number[];
@@ -100,6 +106,7 @@ type RawJob = Omit<Job, "asset_ids" | "plan" | "hashtags" | "feedback_reasons" |
   hashtags: string;
   feedback_reasons: string;
   qc: string | null;
+  extras: string;
 };
 
 function parseJson<T>(s: string | null, fallback: T): T {
@@ -140,6 +147,7 @@ export function mapJob(r: RawJob): Job {
     hashtags: parseJson<string[]>(r.hashtags, []),
     feedback_reasons: parseJson<string[]>(r.feedback_reasons, []),
     qc: parseJson<Job["qc"]>(r.qc, null),
+    extras: parseJson<Extras>(r.extras, {}),
   };
 }
 

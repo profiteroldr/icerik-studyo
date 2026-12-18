@@ -20,7 +20,7 @@ export default function Sidebar({ username }: { username: string }) {
     <aside className="sidebar">
       <div className="brand">
         İçerik Üretim
-        <small>v5 · {username}</small>
+        <small>v6 · {username}</small>
       </div>
       <nav className="nav">
         {LINKS.map((l) => (

@@ -1,5 +1,6 @@
 import { HttpError, intParam, json, route } from "@/lib/http";
 import { retextJob } from "@/lib/jobs";
+import { cleanExtras } from "@/lib/content";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,6 +13,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
       subtext: String(b.subtext ?? "").slice(0, 300),
       cta: String(b.cta ?? "").slice(0, 100),
       position: typeof b.position === "string" ? b.position : undefined,
+      extras: "extras" in b ? cleanExtras(b.extras) : undefined,
     });
     return json({ id: newId });
   } catch (e) {

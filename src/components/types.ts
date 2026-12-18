@@ -1,4 +1,4 @@
-export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string };
+export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string };
 export type Business = {
   id: number;
   name: string;
@@ -49,6 +49,7 @@ export type Job = {
   plan_source: string;
   ref_job_id: number | null;
   ref_headline?: string | null;
+  extras: Extras;
   children?: { id: number; aspect: string; output_file: string }[];
   series?: { id: number; series_index: number; status: string }[];
   note: string;
@@ -109,3 +110,5 @@ export type PlanItem = {
   rating: number | null;
   created_at: string;
 };
+
+export type Extras = { price?: string; discount?: string; ribbon?: string; frame?: boolean };

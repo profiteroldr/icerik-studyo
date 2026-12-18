@@ -1,11 +1,23 @@
-# İçerik Üretim v5
+# İçerik Üretim v6
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v5` (önceki fazlar: `icerik-uretim-v1` … `v4`)
+Depo: `icerik-uretim-v6` (önceki fazlar: `icerik-uretim-v1` … `v5`)
 
 ---
+
+## v6'da neler değişti?
+
+| Yenilik | Açıklama |
+|---|---|
+| **Grafik öğeler (sistem basar, ücretsiz)** | Fiyat etiketi, indirim rozeti (“30” yazarsan “%30” olur), köşe bandı (YENİ, SINIRLI STOK, ÜCRETSİZ KARGO… veya kendi metnin) ve ince çerçeve. Marka yazı tipi ve renkleriyle, Türkçe hatasız basılır. Rozet/bant rengi: marka renklerinin **3. rengi** (yoksa kırmızı); fiyat etiketi ve çerçeve: 1. renk. |
+| – Akıllı yerleşim | Öğeler logo köşesinden ve metin alanından kaçınan köşelere yerleşir; görsel modeline o köşeleri sade bırakması söylenir, metin modeline bu öğelerin ekleneceği bildirilir. |
+| – Ücretsiz düzenleme | Sonuç ekranında “Metni / öğeleri düzenle”: fiyatı, rozeti, bandı değiştirip yapay zekâya gitmeden yeniden bas. |
+| **Toplu indirme** | Arşiv → “Toplu indir” → içerikleri seç → ZIP: görseller, her görsel için açıklama .txt dosyası ve Excel'de açılan `aciklamalar.csv` (başlık, açıklama, hashtagler…). |
+| **Ürün linkinden ekle** | Ürün sayfası linkini yapıştır → ad, fiyat, açıklama ve görseller okunur (schema.org Product → Open Graph → sayfa başlığı). Her alan **elle düzeltilebilir**, görseller seçilir, ek görsel bağlantısı eklenebilir. Ad ve fiyat görselin tanımına yazılır; fiyat “Fiyat etiketi”ne ve nota aktarılır. İsteğe bağlı yapay zekâ analizi tanımın sonuna eklenir. |
+| – Hangi siteler? | Standart ürün etiketlerini yayınlayan çoğu site: ikas, Shopify, WooCommerce, Ticimax, IdeaSoft vb. Bazı pazar yerleri (Trendyol, Hepsiburada, Amazon) otomatik okumayı engelleyebilir; o durumda bilgiler elle girilir, görsel yüklenir. |
+| – Güvenlik | Yerel/özel ağ adresleri (localhost, 10.x, 192.168.x, 169.254.x …) engellenir; her yönlendirme kontrol edilir; sayfa 6 MB, görsel 20 MB ile sınırlı. |
 
 ## v5'te neler değişti?
 
@@ -143,7 +155,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v5/
+icerik-uretim-v6/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi
@@ -161,6 +173,7 @@ icerik-uretim-v5/
 │     ├─ overlay.ts             # metin + logo + iletişim şeridi basma
 │     ├─ fonts.ts               # yazı tipi setleri
 │     ├─ profiles.ts            # model profilleri
+│     ├─ productImport.ts       # ürün linkinden içe aktarma
 │     ├─ content.ts             # içerik türleri, boyutlar, varsayılan istemler
 │     └─ backup.ts              # yedekleme / geri yükleme
 └─ test/mock-openrouter.mjs     # yerel test için sahte OpenRouter/Google sunucusu

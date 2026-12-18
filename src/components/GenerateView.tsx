@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
-import type { Asset, Business, Job, PlanItem, Profile } from "./types";
+import type { Asset, Business, Extras, Job, PlanItem, Profile } from "./types";
+import ExtrasFields from "./ExtrasFields";
+import ImportModal, { ImportResult } from "./ImportModal";
 import PlanPicker from "./PlanPicker";
 import NoteBar from "./NoteBar";
 import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
@@ -32,6 +34,8 @@ export default function GenerateView() {
   const [extraStory, setExtraStory] = useState(false);
   const pendingPlan = useRef<PlanItem | null>(null);
   const [planMode, setPlanMode] = useState<"ai" | "archive">("ai");
+  const [extras, setExtras] = useState<Extras>({});
+  const [showImport, setShowImport] = useState(false);
   const [refPlan, setRefPlan] = useState<PlanItem | null>(null);
   const [useAs, setUseAs] = useState<"copy" | "reference">("copy");
   const [err, setErr] = useState("");
@@ -139,6 +143,14 @@ export default function GenerateView() {
 
   const setAssets = useCallback((assets: Asset[]) => setBiz((b) => (b ? { ...b, assets } : b)), []);
 
+  function onImported(r: ImportResult) {
+    onUploaded(r.assets);
+    if (r.price && !extras.price) setExtras((x) => ({ ...x, price: r.price }));
+    const line = [r.name && `Ürün: ${r.name}`, r.price && `Fiyat: ${r.price}`].filter(Boolean).join(", ");
+    if (line) setNote((n) => (n.trim() ? `${n.trim()}\n${line}` : line));
+    setShowImport(false);
+  }
+
   function onUploaded(created: Asset[]) {
     setBiz((b) => (b ? { ...b, assets: [...created, ...b.assets] } : b));
     setSelected((s) => [...s, ...created.map((a) => a.id)].slice(-8));
@@ -170,6 +182,7 @@ export default function GenerateView() {
           composition,
           series_count: planMode === "archive" && useAs === "copy" ? 1 : seriesCount,
           plan_source: planMode === "archive" && refPlan ? useAs : "ai",
+          extras,
           ref_job_id: planMode === "archive" && refPlan ? refPlan.id : null,
           extra_story: extraStory && aspect !== "9:16",
         },
@@ -272,7 +285,10 @@ export default function GenerateView() {
           {biz && (
             <>
               <div className="card">
-                <h2>Ürün görselleri</h2>
+                <div className="row between" style={{ marginBottom: 10 }}>
+                  <h2 style={{ margin: 0 }}>Ürün görselleri</h2>
+                  <button className="btn small" onClick={() => setShowImport(true)}>Ürün linkinden ekle</button>
+                </div>
                 <AssetPicker businessId={biz.id} kind="product" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
                 <h2 style={{ marginTop: 20 }}>Model görselleri</h2>
                 <AssetPicker businessId={biz.id} kind="model" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
@@ -405,6 +421,10 @@ export default function GenerateView() {
                     </select>
                   </label>
                 )}
+                <div>
+                  <h2>Grafik öğeler <span className="muted small" style={{ fontWeight: 400 }}>– sistem basar, ücretsiz</span></h2>
+                  <ExtrasFields value={extras} onChange={setExtras} />
+                </div>
                 <label className="field">
                   <span>Not (isteğe bağlı)</span>
                   <textarea
@@ -467,6 +487,7 @@ export default function GenerateView() {
           )}
         </div>
       </div>
+      {showImport && biz && <ImportModal businessId={biz.id} onClose={() => setShowImport(false)} onDone={onImported} />}
     </div>
   );
 }

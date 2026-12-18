@@ -162,3 +162,25 @@ export const DISLIKE_REASONS = [
   { id: "kalabalik", label: "Çok kalabalık", rule_tr: "Sade bir kompozisyon öner.", rule_en: "Keep the composition minimal with generous negative space and at most 1-2 props." },
   { id: "metin_zayif", label: "Metin zayıf", rule_tr: "Başlık ve açıklama daha özgün, net ve ikna edici olsun; klişelerden kaçın.", rule_en: "" },
 ] as const;
+
+export const RIBBONS = ["", "YENİ", "SINIRLI STOK", "ÜCRETSİZ KARGO", "ÇOK SATAN", "SON GÜN"] as const;
+
+/** Clean user input for system-stamped elements. */
+export function cleanExtras(v: unknown): { price?: string; discount?: string; ribbon?: string; frame?: boolean } {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const t = (x: unknown, max: number) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const out: { price?: string; discount?: string; ribbon?: string; frame?: boolean } = {};
+  const price = t(o.price, 28);
+  let discount = t(o.discount, 12);
+  if (/^\d{1,2}$/.test(discount)) discount = "%" + discount;
+  const ribbon = t(o.ribbon, 22).toLocaleUpperCase("tr");
+  if (price) out.price = price;
+  if (discount) out.discount = discount;
+  if (ribbon) out.ribbon = ribbon;
+  if (o.frame === true) out.frame = true;
+  return out;
+}
+
+export function hasExtras(e: { price?: string; discount?: string; ribbon?: string; frame?: boolean } | null | undefined) {
+  return !!e && !!(e.price || e.discount || e.ribbon || e.frame);
+}

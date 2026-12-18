@@ -21,6 +21,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
     text_position: parent.text_position,
     auto_approve: true,
     profile_id: parent.profile_id,
+    extras: parent.extras,
     note: parent.note,
     revise_note: String(body?.note ?? "").slice(0, 2000),
     asset_ids: parent.asset_ids,

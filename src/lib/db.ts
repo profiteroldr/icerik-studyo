@@ -155,6 +155,12 @@ const MIGRATIONS: string[] = [
   ALTER TABLE jobs ADD COLUMN plan_source TEXT NOT NULL DEFAULT 'ai';
   ALTER TABLE jobs ADD COLUMN ref_job_id INTEGER;
   `,
+  // v6
+  `
+  ALTER TABLE jobs ADD COLUMN extras TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE assets ADD COLUMN source_url TEXT NOT NULL DEFAULT '';
+  ALTER TABLE assets ADD COLUMN base_description TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 function migrate(db: Database.Database) {

@@ -205,3 +205,8 @@ input.warn { border-color: #d97706; }
 .plan-view { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; }
 .plan-view dt { color: var(--muted); font-weight: 600; }
 .plan-view dd { margin: 0; white-space: pre-wrap; }
+
+/* v6 */
+.tile { position: relative; }
+.tile.picked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.selbox { position: absolute; top: 8px; left: 8px; z-index: 2; width: 24px; height: 24px; border-radius: 6px; background: #fff; border: 2px solid var(--accent); color: var(--accent); display: grid; place-items: center; font-weight: 700; }
