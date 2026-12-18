@@ -1,11 +1,28 @@
-# İçerik Üretim v3
+# İçerik Üretim v4
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v3` (önceki fazlar: `icerik-uretim-v1`, `icerik-uretim-v2`)
+Depo: `icerik-uretim-v4` (önceki fazlar: `icerik-uretim-v1` … `v3`)
 
 ---
+
+## v4'te neler değişti?
+
+Amaç: daha kaliteli sonuç, aynı ya da daha az token.
+
+| Yenilik | Ne yapar | Maliyet |
+|---|---|---|
+| **Marka stil özeti** | İşletmeye 2–3 beğenilen paylaşım yüklenir; “Stil özeti çıkar” bir kez ortak stili özetler (düzenlenebilir). Özet her planda kısa metin olarak, en son stil örneği görsel modeline stil referansı olarak gider. | Özet: bir kez ~0,1 sent |
+| **Kompozisyon şablonları** | Stüdyo, flat lay, yaşam tarzı, ikiye bölünmüş, minimal, detay yakın çekim. Denenmiş İngilizce tarif doğrudan görsel modeline gider; metin modeli kısa yazar. | Daha az token |
+| **👎 sebepleri** | Yazı bozuk, ürün değişmiş, renkler yanlış, sıradan, kalabalık, metin zayıf. İşletmedeki en sık 3 sebep sonraki üretimlerde kural olur. | Birkaç kelime |
+| **Yüklemede iyileştirme** | Düz kenarlar kırpılır, soluk fotoğrafların kontrastı açılır; düşük çözünürlük / bulanıklık uyarısı. | Ücretsiz |
+| **Aynı planla yeniden üret** | Metin modeline gitmeden yalnızca görsel yeniden üretilir. | Yalnız görsel |
+| **Seri üretim (2–6)** | Tek metin çağrısıyla N farklı plan; ortak kampanya dili, seri sekmeleri. | Metin maliyeti paylaşılır |
+| **Başka boyut / hikâye sürümü** | Aynı görsel yapay zekâsız başka orana uyarlanır: daha uzun formatta bulanık arka planla genişletilir, daha kısa formatta ortadan kırpılır; yazılar yeniden basılır. | Ücretsiz |
+| **Otomatik kalite kontrolü** | Ham görselde ürün değişimi, istenmeyen/bozuk yazı, çizilmiş logo, kadraj ve bozulma kontrol edilir; sorun varsa uyarı (otomatik yeniden üretim yok). | ~0,1 sent |
+
+Ayarlar → Üretim ayarları: kalite kontrolü, yüklemede iyileştirme ve stil görseli gönderimi açılıp kapatılabilir.
 
 ## v3'te neler değişti?
 
@@ -115,7 +132,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v3/
+icerik-uretim-v4/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

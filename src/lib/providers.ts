@@ -172,6 +172,45 @@ const GOOGLE_PLAN_SCHEMA = {
   required: [...PLAN_FIELDS],
 };
 
+const PLAN_ITEM_OA = (OA_PLAN_SCHEMA.json_schema as { schema: Record<string, unknown> }).schema;
+
+const OA_SCHEMAS: Record<string, unknown> = {
+  plan: OA_PLAN_SCHEMA,
+  series: {
+    type: "json_schema",
+    json_schema: {
+      name: "content_series",
+      strict: true,
+      schema: { type: "object", properties: { plans: { type: "array", items: PLAN_ITEM_OA } }, required: ["plans"], additionalProperties: false },
+    },
+  },
+  qc: {
+    type: "json_schema",
+    json_schema: {
+      name: "quality_check",
+      strict: true,
+      schema: {
+        type: "object",
+        properties: { ok: { type: "boolean" }, issues: { type: "array", items: { type: "string" } } },
+        required: ["ok", "issues"],
+        additionalProperties: false,
+      },
+    },
+  },
+};
+
+const GOOGLE_SCHEMAS: Record<string, unknown> = {
+  plan: GOOGLE_PLAN_SCHEMA,
+  series: { type: "OBJECT", properties: { plans: { type: "ARRAY", items: GOOGLE_PLAN_SCHEMA } }, required: ["plans"] },
+  qc: {
+    type: "OBJECT",
+    properties: { ok: { type: "BOOLEAN" }, issues: { type: "ARRAY", items: { type: "STRING" } } },
+    required: ["ok", "issues"],
+  },
+};
+
+export type SchemaName = "plan" | "series" | "qc";
+
 const RETRYABLE = new Set([400, 404, 422]);
 
 function googleThinking(model: string, level: "low" | "default") {
@@ -192,11 +231,13 @@ export async function chatText(opts: {
   user: string;
   images: string[];
   json?: boolean;
+  schema?: SchemaName;
   reasoning?: "low" | "default";
   maxTokens?: number;
 }): Promise<{ text: string; cost: number }> {
   const { provider: p, model } = opts;
   const reasoning = opts.reasoning ?? "low";
+  const schema: SchemaName | undefined = opts.schema ?? (opts.json ? "plan" : undefined);
 
   if (p.type === "google") {
     const base = {
@@ -204,9 +245,9 @@ export async function chatText(opts: {
       contents: [{ role: "user", parts: [{ text: opts.user }, ...opts.images.map((u) => ({ inlineData: splitDataUrl(u) }))] }],
     };
     const gen: Record<string, unknown> = { temperature: 0.7 };
-    if (opts.json) gen.responseMimeType = "application/json";
+    if (schema) gen.responseMimeType = "application/json";
     const extras: Record<string, unknown> = { ...gen };
-    if (opts.json) extras.responseSchema = GOOGLE_PLAN_SCHEMA;
+    if (schema) extras.responseSchema = GOOGLE_SCHEMAS[schema];
     const thinking = googleThinking(model, reasoning);
     if (thinking) extras.thinkingConfig = thinking;
     if (opts.maxTokens) extras.maxOutputTokens = opts.maxTokens;
@@ -243,7 +284,7 @@ export async function chatText(opts: {
   };
   if (p.type === "openrouter") base.usage = { include: true };
   const full: Record<string, unknown> = { ...base };
-  if (opts.json) full.response_format = OA_PLAN_SCHEMA;
+  if (schema) full.response_format = OA_SCHEMAS[schema];
   if (reasoning === "low" && p.type === "openrouter") full.reasoning = { effort: "low" };
   if (opts.maxTokens && reasoning === "low") full.max_tokens = opts.maxTokens;
   const call = (body: Record<string, unknown>) =>

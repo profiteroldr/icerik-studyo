@@ -34,6 +34,9 @@ export const PUT = route(async (req) => {
     if ("reasoning" in g) setSetting("gen.reasoning", g.reasoning === "default" ? "default" : "low");
     if ("sendImages" in g) setSetting("gen.sendImages", g.sendImages ? "1" : "0");
     if ("imageSize" in g) setSetting("gen.imageSize", g.imageSize === "2K" ? "2K" : "1K");
+    if ("qc" in g) setSetting("gen.qc", g.qc ? "1" : "0");
+    if ("enhance" in g) setSetting("gen.enhance", g.enhance ? "1" : "0");
+    if ("styleImage" in g) setSetting("gen.styleImage", g.styleImage ? "1" : "0");
   }
   if (b.prompts) {
     const p = b.prompts;

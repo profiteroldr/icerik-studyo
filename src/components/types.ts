@@ -1,4 +1,4 @@
-export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string };
+export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string };
 export type Business = {
   id: number;
   name: string;
@@ -16,6 +16,7 @@ export type Business = {
   logo_asset_id: number | null;
   logo_position: string;
   font: string;
+  style_summary: string;
   defaults?: BusinessDefaults;
   job_count?: number;
   logo_file?: string | null;
@@ -26,7 +27,7 @@ export type Job = {
   id: number;
   business_id: number;
   business_name?: string;
-  kind: "full" | "revise_image" | "caption" | "retext";
+  kind: "full" | "revise_image" | "caption" | "retext" | "resize";
   parent_id: number | null;
   status: "queued" | "running" | "awaiting" | "done" | "failed";
   step: string;
@@ -39,6 +40,14 @@ export type Job = {
   rating: number | null;
   profile_id: number | null;
   profile_name: string;
+  composition: string;
+  feedback_reasons: string[];
+  qc: { ok: boolean; issues: string[] } | null;
+  series_id: string | null;
+  series_index: number | null;
+  extra_story: number;
+  children?: { id: number; aspect: string; output_file: string }[];
+  series?: { id: number; series_index: number; status: string }[];
   note: string;
   revise_note: string;
   plan: Plan | null;
@@ -62,6 +71,7 @@ export type BusinessDefaults = Partial<{
   contact_mode: string;
   profile_id: number | null;
   auto_approve: boolean;
+  composition: string;
 }>;
 
 export type Profile = {

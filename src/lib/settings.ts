@@ -67,12 +67,22 @@ export function getPrompts() {
   return { system: getSetting("prompt.system") ?? DEFAULT_SYSTEM_PROMPT, types };
 }
 
-export type GenSettings = { reasoning: "low" | "default"; sendImages: boolean; imageSize: "1K" | "2K" };
+export type GenSettings = {
+  reasoning: "low" | "default";
+  sendImages: boolean;
+  imageSize: "1K" | "2K";
+  qc: boolean;
+  enhance: boolean;
+  styleImage: boolean;
+};
 
 export function getGenSettings(): GenSettings {
   return {
     reasoning: getSetting("gen.reasoning") === "default" ? "default" : "low",
     sendImages: getSetting("gen.sendImages") === "1",
     imageSize: getSetting("gen.imageSize") === "2K" ? "2K" : "1K",
+    qc: getSetting("gen.qc") !== "0",
+    enhance: getSetting("gen.enhance") !== "0",
+    styleImage: getSetting("gen.styleImage") !== "0",
   };
 }

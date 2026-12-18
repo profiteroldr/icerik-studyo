@@ -4,6 +4,7 @@ import { ASSET_KINDS, isOneOf } from "@/lib/content";
 import { getAsset, getBusiness } from "@/lib/repo";
 import { saveUpload } from "@/lib/storage";
 import { analyzeAssets } from "@/lib/jobs";
+import { getGenSettings } from "@/lib/settings";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -20,18 +21,19 @@ export const POST = route<Ctx>(async (req, { params }) => {
   for (const file of files) {
     let saved;
     try {
-      saved = await saveUpload(Buffer.from(await file.arrayBuffer()), kind);
+      saved = await saveUpload(Buffer.from(await file.arrayBuffer()), kind, getGenSettings().enhance);
     } catch (e) {
       throw new HttpError(400, `${file.name}: ${(e as Error).message}`);
     }
     const info = getDb()
-      .prepare("INSERT INTO assets (business_id, kind, file, original_name, width, height) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(id, kind, saved.file, file.name.slice(0, 200), saved.width, saved.height);
+      .prepare("INSERT INTO assets (business_id, kind, file, original_name, width, height, warning) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(id, kind, saved.file, file.name.slice(0, 200), saved.width, saved.height, saved.warning);
     created.push(getAsset(Number(info.lastInsertRowid)));
   }
   // First logo becomes the business logo automatically.
   if (kind === "logo" && !b.logo_asset_id && created[0])
     getDb().prepare("UPDATE businesses SET logo_asset_id = ? WHERE id = ?").run(created[0].id, id);
-  if (kind !== "logo") analyzeAssets(created.filter((a) => !!a).map((a) => a!.id));
-  return json(created.map((a) => (a ? { ...a, analysis_status: kind !== "logo" ? "pending" : a.analysis_status } : a)));
+  const analyze = kind === "product" || kind === "model";
+  if (analyze) analyzeAssets(created.filter((a) => !!a).map((a) => a!.id));
+  return json(created.map((a) => (a ? { ...a, analysis_status: analyze ? "pending" : a.analysis_status } : a)));
 });

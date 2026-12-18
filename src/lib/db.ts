@@ -138,6 +138,18 @@ const MIGRATIONS: string[] = [
       AND EXISTS (SELECT 1 FROM settings WHERE key = 'model.image.id');
   UPDATE jobs SET profile_name = 'Varsayılan';
   `,
+  // v4
+  `
+  ALTER TABLE businesses ADD COLUMN style_summary TEXT NOT NULL DEFAULT '';
+  ALTER TABLE assets ADD COLUMN warning TEXT NOT NULL DEFAULT '';
+  ALTER TABLE jobs ADD COLUMN composition TEXT NOT NULL DEFAULT 'auto';
+  ALTER TABLE jobs ADD COLUMN feedback_reasons TEXT NOT NULL DEFAULT '[]';
+  ALTER TABLE jobs ADD COLUMN qc TEXT;
+  ALTER TABLE jobs ADD COLUMN series_id TEXT;
+  ALTER TABLE jobs ADD COLUMN series_index INTEGER;
+  ALTER TABLE jobs ADD COLUMN extra_story INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX idx_jobs_series ON jobs(series_id);
+  `,
 ];
 
 function migrate(db: Database.Database) {

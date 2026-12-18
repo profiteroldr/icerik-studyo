@@ -33,6 +33,26 @@ export function contactItems(b: { phone: string; instagram: string; website: str
   return items;
 }
 
+/**
+ * Fit the raw image to the target canvas.
+ * If the target is clearly taller (e.g. 3:4 → 9:16) the whole image is kept and placed on a
+ * blurred, enlarged copy of itself (no AI, nothing cropped); otherwise it is centre-cropped.
+ */
+export async function fitToCanvas(raw: Buffer, w: number, h: number): Promise<Buffer> {
+  const m = await sharp(raw).metadata();
+  const rawRatio = (m.width ?? w) / (m.height ?? h);
+  const target = w / h;
+  if (rawRatio / target > 1.08) {
+    const bg = await sharp(raw).resize(w, h, { fit: "cover" }).blur(40).modulate({ brightness: 0.92 }).toBuffer();
+    const fg = await sharp(raw).resize({ width: w, height: h, fit: "inside" }).toBuffer({ resolveWithObject: true });
+    return sharp(bg)
+      .composite([{ input: fg.data, top: Math.round((h - fg.info.height) / 2), left: Math.round((w - fg.info.width) / 2) }])
+      .png()
+      .toBuffer();
+  }
+  return sharp(raw).resize(w, h, { fit: "cover", position: "centre" }).png().toBuffer();
+}
+
 /** Render a line/paragraph of text that fits inside width x height (auto font size). */
 async function renderText(text: string, family: string, file: string, color: string, width: number, height: number) {
   const r = await sharp({
@@ -73,7 +93,7 @@ export async function composeFinal(opts: {
   text?: OverlayText | null;
 }): Promise<Buffer> {
   const { w, h } = aspectInfo(opts.aspect);
-  const base = await sharp(opts.raw).resize(w, h, { fit: "cover", position: "centre" }).png().toBuffer();
+  const base = await fitToCanvas(opts.raw, w, h);
   const layers: OverlayOptions[] = [];
   const fonts = fontSet(opts.text?.fontId ?? opts.fontId);
 

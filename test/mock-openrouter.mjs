@@ -67,6 +67,19 @@ const server = http.createServer(async (req, res) => {
     if (typeof sys === "string" && sys.includes("tarif eden")) {
       return send(200, { choices: [{ message: { content: "Bej renkli keten kumaş topu; mat, doğal dokulu ve ince dokumalı yüzey." } }], usage: { cost: 0.0004 } });
     }
+    if (typeof sys === "string" && sys.includes("kalite kontrol")) {
+      const bad = text.includes("birebir aynı");
+      return send(200, { choices: [{ message: { content: JSON.stringify(bad ? { ok: false, issues: ["Başlıkta bozuk harfler var"] } : { ok: true, issues: [] }) } }], usage: { cost: 0.0007 } });
+    }
+    if (typeof sys === "string" && sys.includes("sanat yönetmeni")) {
+      return send(200, { choices: [{ message: { content: "Sıcak bej ve lacivert tonlar, yumuşak gün ışığı, sade arka plan, bol negatif alan; sakin ve premium bir atmosfer." } }], usage: { cost: 0.0009 } });
+    }
+    const m = text.match(/(\d+) FARKLI gönderi planı/);
+    if (m) {
+      const n = Number(m[1]);
+      const plans = Array.from({ length: n }, (_, i) => ({ headline: `Seri Başlık ${i + 1}`, subtext: "Doğal keten dokusu", cta: "İncele", image_prompt: `Scene ${i + 1} for linen fabric`, caption: `Seri gönderi ${i + 1} açıklaması.`, hashtags: ["#keten","#kumaş","#tekstil","#seri","#e2e"] }));
+      return send(200, { choices: [{ message: { content: JSON.stringify({ plans }) } }], usage: { cost: 0.006 } });
+    }
     const fixing = text.includes("DÜZELTİLMESİ GEREKENLER");
     if (text.includes("GÖREV: Görsel hazır")) {
       return send(200, { choices: [{ message: { content: JSON.stringify({ headline: "x", subtext: "", cta: "", image_prompt: "same", caption: "Yenilenmiş kısa açıklama ✨", hashtags: ["#a1","#a2","#a3","#a4","#a5"] }) } }], usage: { cost: 0.001 } });

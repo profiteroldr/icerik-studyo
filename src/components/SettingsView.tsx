@@ -7,7 +7,7 @@ import { CONTENT_TYPES, IMAGE_SIZES, PROVIDER_TYPES, REASONING_LEVELS } from "@/
 type Provider = { id: number; name: string; type: string; base_url: string; key_masked: string; last_text_model: string; last_image_model: string };
 type Settings = {
   models: { textProviderId: number | null; textModel: string; imageProviderId: number | null; imageModel: string };
-  gen: { reasoning: string; sendImages: boolean; imageSize: string };
+  gen: { reasoning: string; sendImages: boolean; imageSize: string; qc: boolean; enhance: boolean; styleImage: boolean };
   prompts: { system: string; types: Record<string, string> };
   defaults: { system: string; types: Record<string, string> };
 };
@@ -169,6 +169,18 @@ function GenSettingsCard({ settings, reload }: { settings: Settings; reload: () 
       <label className="check">
         <input type="checkbox" checked={g.sendImages} onChange={(e) => setG({ ...g, sendImages: e.target.checked })} />
         Tanımı olan görselleri de metin modeline gönder (daha pahalı; tanımlar yetersiz kalırsa aç)
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={g.qc} onChange={(e) => setG({ ...g, qc: e.target.checked })} />
+        Otomatik kalite kontrolü (içerik başına ~0,1 sent; sorun bulursa uyarır, yeniden üretmez)
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={g.enhance} onChange={(e) => setG({ ...g, enhance: e.target.checked })} />
+        Yüklenen ürün/model görsellerini otomatik iyileştir (kenar kırpma, kontrast – ücretsiz)
+      </label>
+      <label className="check">
+        <input type="checkbox" checked={g.styleImage} onChange={(e) => setG({ ...g, styleImage: e.target.checked })} />
+        İşletmenin stil örneğini görsel modeline referans olarak gönder
       </label>
       <div className="row">
         <button className="btn primary" onClick={save}>Kaydet</button>

@@ -10,7 +10,7 @@ export const POST = route<Ctx>(async (_req, { params }) => {
   const id = intParam((await params).id);
   if (!getModelSettings().textModel) throw new HttpError(400, "Önce Ayarlar'dan metin modelini seçin.");
   const ids = listAssets(id)
-    .filter((a) => a.kind !== "logo" && !a.description.trim() && a.analysis_status !== "pending")
+    .filter((a) => (a.kind === "product" || a.kind === "model") && !a.description.trim() && a.analysis_status !== "pending")
     .map((a) => a.id);
   analyzeAssets(ids);
   return json({ count: ids.length });

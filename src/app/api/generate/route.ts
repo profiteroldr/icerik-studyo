@@ -1,7 +1,7 @@
 import { HttpError, json, route } from "@/lib/http";
-import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 import { getAsset, getBusiness } from "@/lib/repo";
-import { createJob } from "@/lib/jobs";
+import { createJob, createSeries } from "@/lib/jobs";
 import { getModelSettings, getProfileRow } from "@/lib/settings";
 
 export const POST = route(async (req) => {
@@ -30,9 +30,9 @@ export const POST = route(async (req) => {
   if (!ms.profileId) throw new HttpError(400, "Önce Ayarlar'dan bir model profili oluşturun.");
   if (!ms.textModel || !ms.textProviderId) throw new HttpError(400, `"${ms.profileName}" profilinde metin modeli eksik.`);
   if (b.auto_approve && (!ms.imageModel || !ms.imageProviderId)) throw new HttpError(400, `"${ms.profileName}" profilinde görsel modeli eksik.`);
-  const id = createJob({
+  const seriesCount = Math.max(1, Math.min(6, Number(b.series_count) || 1));
+  const input = {
     business_id: businessId,
-    kind: "full",
     content_type: b.content_type,
     aspect,
     logo_mode: logoMode,
@@ -42,8 +42,15 @@ export const POST = route(async (req) => {
     text_position: isOneOf(TEXT_POSITIONS, b.text_position) ? b.text_position : "ust",
     auto_approve: !!b.auto_approve,
     profile_id: ms.profileId,
+    composition: isOneOf(COMPOSITIONS, b.composition) ? b.composition : "auto",
+    extra_story: !!b.extra_story && aspect !== "9:16",
     note: String(b.note ?? "").slice(0, 4000),
     asset_ids: assetIds,
-  });
-  return json({ id });
+  } as const;
+  if (seriesCount > 1) {
+    const ids = createSeries({ ...input, kind: "full" }, seriesCount);
+    return json({ id: ids[0], ids });
+  }
+  const id = createJob({ ...input, kind: "full" });
+  return json({ id, ids: [id] });
 });

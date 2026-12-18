@@ -24,6 +24,7 @@ const EMPTY: Form = {
   logo_asset_id: null,
   logo_position: "sag-ust",
   font: "montserrat",
+  style_summary: "",
 };
 
 const DEF_LABELS: Record<string, string> = {
@@ -35,6 +36,7 @@ const DEF_LABELS: Record<string, string> = {
   contact_mode: "İletişim",
   profile_id: "Profil no",
   auto_approve: "Planı atla",
+  composition: "Kompozisyon",
 };
 
 type FontInfo = { id: string; label: string; head: string; body: string };
@@ -49,6 +51,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [fonts, setFonts] = useState<FontInfo[]>([]);
+  const [styleBusy, setStyleBusy] = useState(false);
 
   useEffect(() => {
     api<{ fonts: FontInfo[] }>("/api/settings").then((s) => setFonts(s.fonts)).catch(() => {});
@@ -215,6 +218,38 @@ export default function BusinessEditor({ id }: { id: number | null }) {
               .map(([k, v]) => `${DEF_LABELS[k] ?? k}: ${typeof v === "boolean" ? (v ? "evet" : "hayır") : v}`)
               .join(" · ")}
           </div>
+        </div>
+      )}
+
+      {id !== null && (
+        <div className="card stack">
+          <div className="row between">
+            <h2 style={{ margin: 0 }}>Marka stili</h2>
+            <button
+              className="btn small"
+              disabled={styleBusy || !assets.some((a) => a.kind === "style")}
+              onClick={async () => {
+                setStyleBusy(true);
+                try {
+                  const r = await api<{ style_summary: string }>(`/api/businesses/${id}/style`, { method: "POST" });
+                  set("style_summary", r.style_summary);
+                  setMsg({ t: "ok", m: "Stil özeti çıkarıldı. İstersen düzenleyip Kaydet'e bas." });
+                } catch (e) {
+                  setMsg({ t: "err", m: (e as Error).message });
+                } finally {
+                  setStyleBusy(false);
+                }
+              }}
+            >
+              {styleBusy ? "Analiz ediliyor…" : "Stil özeti çıkar"}
+            </button>
+          </div>
+          <div className="muted small">Beğendiğin 2–3 paylaşımı yükle. Yapay zekâ bir kez ortak stili özetler; özet her üretimde kısa metin olarak kullanılır. En son yüklenen örnek görsel modeline stil referansı olarak da gider (Ayarlar'dan kapatılabilir).</div>
+          <AssetPicker businessId={id} kind="style" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} onAssetsChange={setAssets} />
+          <label className="field">
+            <span>Stil özeti</span>
+            <textarea rows={3} value={form.style_summary} onChange={(e) => set("style_summary", e.target.value)} placeholder="Örn: Sıcak bej tonlar, yumuşak gün ışığı, sade arka plan, bol boşluk, premium ve sakin atmosfer." />
+          </label>
         </div>
       )}
 

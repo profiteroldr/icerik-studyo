@@ -8,7 +8,13 @@ type Ctx = { params: Promise<{ id: string }> };
 export const GET = route<Ctx>(async (_req, { params }) => {
   const job = getJob(intParam((await params).id));
   if (!job) throw new HttpError(404, "İçerik bulunamadı.");
-  return json({ ...job, business_name: getBusiness(job.business_id)?.name ?? "" });
+  const children = getDb()
+    .prepare("SELECT id, aspect, output_file FROM jobs WHERE parent_id = ? AND kind = 'resize' AND status = 'done' ORDER BY id")
+    .all(job.id);
+  const series = job.series_id
+    ? getDb().prepare("SELECT id, series_index, status FROM jobs WHERE series_id = ? ORDER BY series_index").all(job.series_id)
+    : [];
+  return json({ ...job, business_name: getBusiness(job.business_id)?.name ?? "", children, series });
 });
 
 export const DELETE = route<Ctx>(async (_req, { params }) => {

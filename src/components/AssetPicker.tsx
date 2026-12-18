@@ -9,7 +9,7 @@ import type { Asset } from "./types";
  */
 export default function AssetPicker(props: {
   businessId: number;
-  kind: "product" | "model" | "logo";
+  kind: "product" | "model" | "logo" | "style";
   assets: Asset[];
   selected?: number[];
   onToggle?: (id: number) => void;
@@ -85,6 +85,7 @@ export default function AssetPicker(props: {
   function click(a: Asset) {
     if (props.onToggle) return props.onToggle(a.id);
     if (props.kind === "logo") return props.onSetDefault?.(a.id);
+    if (props.kind === "style") return;
     setEditing(editing === a.id ? null : a.id);
   }
 
@@ -102,12 +103,13 @@ export default function AssetPicker(props: {
               key={a.id}
               className={`thumb ${props.kind === "logo" ? "logo" : ""} ${on ? "on" : ""}`}
               onClick={() => click(a)}
-              title={a.description || a.original_name}
+              title={[a.warning && `⚠ ${a.warning}`, a.description || a.original_name].filter(Boolean).join("\n")}
             >
               <img src={fileUrl(a.file)} alt="" loading="lazy" />
               {props.selected?.includes(a.id) && <span className="tick">✓</span>}
               {a.analysis_status === "pending" && <span className="state">Analiz…</span>}
               {a.analysis_status === "failed" && <span className="state">Tanım yok</span>}
+              {a.warning && a.analysis_status !== "pending" && <span className="warnmark" title={a.warning}>⚠</span>}
               {props.defaultId === a.id && <span className="star">Varsayılan</span>}
               {props.onDelete && (
                 <button
@@ -129,6 +131,7 @@ export default function AssetPicker(props: {
         <div className="asset-edit">
           <img src={fileUrl(current.file)} alt="" />
           <div className="stack" style={{ gap: 0 }}>
+            {current.warning && <div className="msg info" style={{ marginBottom: 8 }}>⚠ {current.warning} – daha iyi sonuç için daha net/büyük bir fotoğraf yüklemeyi düşün.</div>}
             <label className="field">
               <span>Yapay zekânın kullanacağı tanım</span>
               <textarea

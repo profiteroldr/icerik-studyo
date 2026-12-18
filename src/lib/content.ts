@@ -36,6 +36,7 @@ export const ASSET_KINDS = [
   { id: "product", label: "Ürün" },
   { id: "model", label: "Model" },
   { id: "logo", label: "Logo" },
+  { id: "style", label: "Stil örneği" },
 ] as const;
 export type AssetKind = (typeof ASSET_KINDS)[number]["id"];
 
@@ -107,3 +108,57 @@ export const DEFAULT_TYPE_PROMPTS: Record<ContentType, string> = {
   ozel_gun:
     "Amaç özel bir günü kutlamak (bayram, anneler günü, yılbaşı, cuma vb. – hangi gün olduğu kullanıcının notunda belirtilir; belirtilmediyse genel bir kutlama yap). Satış dili kullanma; samimi, saygılı ve duygusal bir ton kullan. Ürün varsa zarif biçimde tasarıma yerleştir. Dini günlerde ölçülü ve saygılı ol.",
 };
+
+export const COMPOSITIONS = [
+  { id: "auto", label: "Otomatik (yapay zekâ seçsin)", recipe: "" },
+  {
+    id: "studio",
+    label: "Stüdyo ürün çekimi",
+    recipe:
+      "Professional studio product shot: the product as the hero, centered, on a seamless backdrop with a soft gradient, soft diffused key light from the upper left, gentle fill, subtle realistic contact shadow, crisp focus, premium e-commerce advertising look.",
+  },
+  {
+    id: "flatlay",
+    label: "Flat lay (yukarıdan)",
+    recipe:
+      "Top-down flat lay photographed from directly above: the product neatly arranged with 2-3 tasteful, related props, clean surface texture, soft natural window light, balanced grid-like arrangement, generous negative space.",
+  },
+  {
+    id: "lifestyle",
+    label: "Yaşam tarzı sahnesi",
+    recipe:
+      "Lifestyle scene: the product used or displayed in a realistic, aspirational everyday setting that fits the target audience, natural light, shallow depth of field, authentic editorial photography, the product clearly visible and in sharp focus.",
+  },
+  {
+    id: "split",
+    label: "İkiye bölünmüş düzen",
+    recipe:
+      "Split layout: one half shows the product large and sharp, the other half is a calm solid or softly textured color block in the brand palette, clean modern graphic design, strong visual balance.",
+  },
+  {
+    id: "minimal",
+    label: "Minimal tek renk",
+    recipe:
+      "Minimalist composition: a single solid background color from the brand palette, the product small-to-medium in size with a lot of empty space around it, soft shadow, calm, premium, quiet-luxury aesthetic.",
+  },
+  {
+    id: "detail",
+    label: "Detay / doku yakın çekim",
+    recipe:
+      "Macro detail close-up: extreme close-up of the product's material, texture and craftsmanship, raking side light to reveal texture, shallow depth of field, tactile and premium feeling.",
+  },
+] as const;
+
+export function compositionInfo(id: string | null | undefined) {
+  return COMPOSITIONS.find((c) => c.id === id) ?? COMPOSITIONS[0];
+}
+
+/** Reasons for a thumbs-down; each becomes a short rule for later generations. */
+export const DISLIKE_REASONS = [
+  { id: "yazi_bozuk", label: "Yazı bozuk", rule_tr: "Görsel üstü metinler kısa ve basit olsun.", rule_en: "Absolutely no garbled, extra or misspelled letters anywhere in the image." },
+  { id: "urun_degismis", label: "Ürün değişmiş", rule_tr: "Ürünü tarif ederken referanstaki özellikleri aynen koru.", rule_en: "The product must be pixel-faithful to the reference: same shape, color, pattern, label and proportions. Do not redesign it." },
+  { id: "renk_yanlis", label: "Renkler yanlış", rule_tr: "Marka renklerini belirgin şekilde kullan.", rule_en: "Use the exact brand colors given; avoid colors outside the brand palette." },
+  { id: "siradan", label: "Sıradan tasarım", rule_tr: "Daha yaratıcı, dikkat çekici ve premium bir konsept öner.", rule_en: "Make the design striking and premium, editorial magazine quality; avoid a generic stock-photo look." },
+  { id: "kalabalik", label: "Çok kalabalık", rule_tr: "Sade bir kompozisyon öner.", rule_en: "Keep the composition minimal with generous negative space and at most 1-2 props." },
+  { id: "metin_zayif", label: "Metin zayıf", rule_tr: "Başlık ve açıklama daha özgün, net ve ikna edici olsun; klişelerden kaçın.", rule_en: "" },
+] as const;

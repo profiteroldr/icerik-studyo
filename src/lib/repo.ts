@@ -17,6 +17,7 @@ export type Business = {
   logo_asset_id: number | null;
   logo_position: string;
   font: string;
+  style_summary: string;
   defaults: BusinessDefaults;
   created_at: string;
   updated_at: string;
@@ -31,6 +32,7 @@ export type BusinessDefaults = Partial<{
   contact_mode: string;
   profile_id: number | null;
   auto_approve: boolean;
+  composition: string;
 }>;
 
 export type Asset = {
@@ -43,6 +45,7 @@ export type Asset = {
   height: number;
   description: string;
   analysis_status: string;
+  warning: string;
   created_at: string;
 };
 
@@ -51,7 +54,7 @@ export type Plan = { headline: string; subtext: string; cta: string; image_promp
 export type Job = {
   id: number;
   business_id: number;
-  kind: "full" | "revise_image" | "caption" | "retext";
+  kind: "full" | "revise_image" | "caption" | "retext" | "resize";
   parent_id: number | null;
   status: "queued" | "running" | "awaiting" | "done" | "failed";
   step: string;
@@ -66,6 +69,12 @@ export type Job = {
   auto_approve: number;
   profile_id: number | null;
   profile_name: string;
+  composition: string;
+  feedback_reasons: string[];
+  qc: { ok: boolean; issues: string[] } | null;
+  series_id: string | null;
+  series_index: number | null;
+  extra_story: number;
   note: string;
   revise_note: string;
   asset_ids: number[];
@@ -83,7 +92,13 @@ export type Job = {
 };
 
 type RawBusiness = Omit<Business, "colors" | "defaults"> & { colors: string; defaults: string };
-type RawJob = Omit<Job, "asset_ids" | "plan" | "hashtags"> & { asset_ids: string; plan: string | null; hashtags: string };
+type RawJob = Omit<Job, "asset_ids" | "plan" | "hashtags" | "feedback_reasons" | "qc"> & {
+  asset_ids: string;
+  plan: string | null;
+  hashtags: string;
+  feedback_reasons: string;
+  qc: string | null;
+};
 
 function parseJson<T>(s: string | null, fallback: T): T {
   if (!s) return fallback;
@@ -121,6 +136,8 @@ export function mapJob(r: RawJob): Job {
     asset_ids: parseJson<number[]>(r.asset_ids, []),
     plan: parseJson<Plan | null>(r.plan, null),
     hashtags: parseJson<string[]>(r.hashtags, []),
+    feedback_reasons: parseJson<string[]>(r.feedback_reasons, []),
+    qc: parseJson<Job["qc"]>(r.qc, null),
   };
 }
 

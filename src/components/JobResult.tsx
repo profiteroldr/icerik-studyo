@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import type { Job, Plan } from "./types";
-import { aspectInfo, contentTypeLabel, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, TEXT_POSITIONS } from "@/lib/content";
 
 function fullCaption(j: { caption: string; hashtags: string[] }) {
   return [j.caption.trim(), j.hashtags.join(" ")].filter(Boolean).join("\n\n");
@@ -16,7 +16,12 @@ function slug(s: string) {
     .replace(/^-|-$/g, "");
 }
 
-const KIND_TEXT: Record<string, string> = { revise_image: "revizyon", caption: "açıklama yenilemesi", retext: "metin düzenlemesi" };
+const KIND_TEXT: Record<string, string> = {
+  revise_image: "revizyon",
+  caption: "açıklama yenilemesi",
+  retext: "metin düzenlemesi",
+  resize: "boyut uyarlaması",
+};
 
 function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () => void; onReplan: () => void }) {
   const p = job.plan!;
@@ -146,7 +151,8 @@ export default function JobResult({
   const [captionNote, setCaptionNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const [panel, setPanel] = useState<"" | "text" | "revise" | "caption">("");
+  const [panel, setPanel] = useState<"" | "text" | "revise" | "caption" | "size">("");
+  const [reasons, setReasons] = useState<string[]>([]);
   const started = useRef(Date.now());
 
   useEffect(() => {
@@ -159,6 +165,7 @@ export default function JobResult({
         const j = await api<Job>(`/api/jobs/${jobId}`);
         if (stop) return;
         setJob(j);
+        setReasons(j.feedback_reasons ?? []);
         if (j.status === "queued" || j.status === "running") timer = setTimeout(poll, 2000);
       } catch (e) {
         if (!stop) setErr((e as Error).message);
@@ -228,10 +235,19 @@ export default function JobResult({
     }
   }
 
-  async function rate(v: number) {
-    const next = job!.rating === v ? 0 : v;
-    const r = await api<{ rating: number | null }>(`/api/jobs/${job!.id}/rate`, { body: { rating: next } }).catch(() => null);
-    if (r) setJob({ ...job!, rating: r.rating });
+  async function rate(v: number, rs: string[] = []) {
+    const next = job!.rating === v && !rs.length ? 0 : v;
+    const r = await api<{ rating: number | null; feedback_reasons: string[] }>(`/api/jobs/${job!.id}/rate`, { body: { rating: next, reasons: rs } }).catch(() => null);
+    if (r) {
+      setJob({ ...job!, rating: r.rating, feedback_reasons: r.feedback_reasons });
+      setReasons(r.feedback_reasons);
+    }
+  }
+
+  function toggleReason(id: string) {
+    const next = reasons.includes(id) ? reasons.filter((x) => x !== id) : [...reasons, id];
+    setReasons(next);
+    rate(-1, next);
   }
 
   if (active)
@@ -280,6 +296,41 @@ export default function JobResult({
           <button className={`btn small ${job.rating === -1 ? "disliked" : ""}`} title="Beğenmedim – bu tarzdan kaçınılır" onClick={() => rate(-1)}>👎</button>
         </div>
       </div>
+      {job.rating === -1 && (
+        <div className="card" style={{ padding: 12 }}>
+          <div className="small" style={{ marginBottom: 8 }}>Neyi beğenmedin? (seçtiklerin sonraki üretimlerde kural olarak kullanılır)</div>
+          <div className="chips">
+            {DISLIKE_REASONS.map((d) => (
+              <button key={d.id} className={reasons.includes(d.id) ? "on" : ""} onClick={() => toggleReason(d.id)}>
+                {d.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {job.qc && !job.qc.ok && (
+        <div className="msg info">
+          <strong>Kalite kontrolü uyarıları:</strong>
+          <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
+            {job.qc.issues.map((x, i) => <li key={i}>{x}</li>)}
+          </ul>
+          <div style={{ marginTop: 6 }}>Gerekirse “Görseli revize et” veya “Aynı planla yeniden üret” kullan.</div>
+        </div>
+      )}
+      {job.qc && job.qc.ok && <div className="muted small">✓ Kalite kontrolü: belirgin sorun bulunmadı.</div>}
+      {job.children && job.children.length > 0 && (
+        <div>
+          <h3>Diğer boyutlar</h3>
+          <div className="children">
+            {job.children.map((c) => (
+              <div key={c.id} style={{ textAlign: "center" }}>
+                <img src={fileUrl(c.output_file)} alt="" onClick={() => onJobChange?.(c.id)} title="Aç" />
+                <div className="muted small">{c.aspect}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       <div>
         <h3>Açıklama</h3>
         <div className="caption">
@@ -298,6 +349,10 @@ export default function JobResult({
         )}
         <button className={panel === "revise" ? "on" : ""} onClick={() => setPanel(panel === "revise" ? "" : "revise")}>Görseli revize et</button>
         <button className={panel === "caption" ? "on" : ""} onClick={() => setPanel(panel === "caption" ? "" : "caption")}>Açıklamayı yenile</button>
+        <button disabled={busy} onClick={() => startFollowUp(`/api/jobs/${job.id}/regenerate`, {})} title="Metin modeline gitmeden aynı planla yeni görsel">
+          Aynı planla yeniden üret
+        </button>
+        <button className={panel === "size" ? "on" : ""} onClick={() => setPanel(panel === "size" ? "" : "size")}>Başka boyut (ücretsiz)</button>
       </div>
       {panel !== "" && (
         <div className="card" style={{ padding: 14 }}>
@@ -310,6 +365,16 @@ export default function JobResult({
               </label>
               <div className="row" style={{ marginTop: 8 }}>
                 <button className="btn" disabled={busy || !revise.trim()} onClick={() => startFollowUp(`/api/jobs/${job.id}/revise`, { note: revise })}>Revize et</button>
+              </div>
+            </>
+          )}
+          {panel === "size" && (
+            <>
+              <div className="small" style={{ marginBottom: 8 }}>Aynı görsel yapay zekâya gitmeden seçilen boyuta uyarlanır; yazılar yeniden basılır.</div>
+              <div className="seg">
+                {ASPECTS.filter((a) => a.id !== job.aspect).map((a) => (
+                  <button key={a.id} disabled={busy} onClick={() => startFollowUp(`/api/jobs/${job.id}/resize`, { aspect: a.id })}>{a.label}</button>
+                ))}
               </div>
             </>
           )}
@@ -330,6 +395,8 @@ export default function JobResult({
         <div className="muted small">
           #{job.id} · {fmtDate(job.created_at)} · {contentTypeLabel(job.content_type)} · {job.aspect} · Maliyet: {money(job.cost)}
           {job.profile_name && <> · Profil: {job.profile_name}</>}
+          {job.composition && job.composition !== "auto" && <> · {compositionInfo(job.composition).label}</>}
+          {job.series_index && <> · Seri #{job.series_index}</>}
           {job.image_model && <> · <span className="mono">{job.image_model}</span></>}
           {job.kind !== "full" && job.parent_id && <> · #{job.parent_id} içeriğinden {KIND_TEXT[job.kind]}</>}
         </div>

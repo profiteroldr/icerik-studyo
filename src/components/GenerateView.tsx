@@ -6,7 +6,7 @@ import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
 import type { Asset, Business, Profile } from "./types";
 import NoteBar from "./NoteBar";
-import { ASPECTS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 
 type FullBusiness = Business & { assets: Asset[] };
 
@@ -25,6 +25,10 @@ export default function GenerateView() {
   const [textPos, setTextPos] = useState("ust");
   const [autoApprove, setAutoApprove] = useState(false);
   const [jobId, setJobId] = useState<number | null>(null);
+  const [seriesIds, setSeriesIds] = useState<number[]>([]);
+  const [composition, setComposition] = useState("auto");
+  const [seriesCount, setSeriesCount] = useState(1);
+  const [extraStory, setExtraStory] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
@@ -69,6 +73,7 @@ export default function GenerateView() {
     if (d.contact_mode) setContactMode(hasContact ? d.contact_mode : "none");
     if (typeof d.auto_approve === "boolean") setAutoApprove(d.auto_approve);
     if (d.profile_id) setProfileId(d.profile_id);
+    if (d.composition) setComposition(d.composition);
     setDefMsg("");
   }, []);
 
@@ -95,7 +100,7 @@ export default function GenerateView() {
     setErr("");
     setBusy(true);
     try {
-      const r = await api<{ id: number }>("/api/generate", {
+      const r = await api<{ id: number; ids?: number[] }>("/api/generate", {
         body: {
           business_id: biz.id,
           content_type: contentType,
@@ -109,9 +114,13 @@ export default function GenerateView() {
           text_position: textPos,
           auto_approve: autoApprove,
           profile_id: profileId,
+          composition,
+          series_count: seriesCount,
+          extra_story: extraStory && aspect !== "9:16",
         },
       });
       setJobId(r.id);
+      setSeriesIds(r.ids && r.ids.length > 1 ? r.ids : []);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -134,6 +143,7 @@ export default function GenerateView() {
             contact_mode: contactMode,
             profile_id: profileId,
             auto_approve: autoApprove,
+            composition,
           },
         },
       });
@@ -231,6 +241,27 @@ export default function GenerateView() {
                     ))}
                   </div>
                 </div>
+                {aspect !== "9:16" && (
+                  <label className="check">
+                    <input type="checkbox" checked={extraStory} onChange={(e) => setExtraStory(e.target.checked)} />
+                    Aynı görselden 9:16 hikâye sürümü de çıkar (ücretsiz)
+                  </label>
+                )}
+                <div className="grid2">
+                  <label className="field">
+                    <span>Kompozisyon</span>
+                    <select value={composition} onChange={(e) => setComposition(e.target.value)}>
+                      {COMPOSITIONS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span>Kaç içerik?</span>
+                    <select value={seriesCount} onChange={(e) => setSeriesCount(Number(e.target.value))}>
+                      <option value={1}>Tek içerik</option>
+                      {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} içerikli seri (tek metin çağrısı)</option>)}
+                    </select>
+                  </label>
+                </div>
                 <div className="grid2">
                   <label className="field">
                     <span>Görsel üstü metin</span>
@@ -308,7 +339,7 @@ export default function GenerateView() {
                   Planı görmeden doğrudan görseli üret
                 </label>
                 <button className="btn primary big" onClick={generate} disabled={busy || !biz}>
-                  {busy ? "Başlatılıyor…" : autoApprove ? "İçerik Üret" : "Plan Oluştur"}
+                  {busy ? "Başlatılıyor…" : seriesCount > 1 ? (autoApprove ? `${seriesCount} İçerik Üret` : `${seriesCount} Plan Oluştur`) : autoApprove ? "İçerik Üret" : "Plan Oluştur"}
                 </button>
                 <div className="row between">
                   <button className="btn small" onClick={saveDefaults}>Bu ayarları işletme varsayılanı yap</button>
@@ -321,6 +352,13 @@ export default function GenerateView() {
 
         <div className="card sticky">
           <h2>Sonuç</h2>
+          {seriesIds.length > 1 && (
+            <div className="tabs">
+              {seriesIds.map((id, i) => (
+                <button key={id} className={jobId === id ? "on" : ""} onClick={() => setJobId(id)}>#{i + 1}</button>
+              ))}
+            </div>
+          )}
           {jobId ? (
             <JobResult jobId={jobId} onJobChange={setJobId} onRetry={generate} />
           ) : (

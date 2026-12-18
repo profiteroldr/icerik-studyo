@@ -1,22 +1,23 @@
-# Kurulum Rehberi – İçerik Üretim v3
+# Kurulum Rehberi – İçerik Üretim v4
 
 Hedef: `https://icerik.girisimcell.com.tr`
 
 ---
 
-## 0. Önceki sürümden geçiş (v1 veya v2 kuruluysa bunu oku)
+## 0. Önceki sürümden geçiş (v1, v2 veya v3 kuruluysa bunu oku)
 
 Veritabanı otomatik güncellenir; işletmeler, görseller, içerikler ve API anahtarları korunur. v2'deki model seçimin **Varsayılan** adlı profile dönüştürülür.
 
 **Önerilen yol – aynı Coolify uygulamasında depo değiştirmek:**
 1. v1'de **Ayarlar → Yedekleme → Yedek indir** (güvenlik için).
-2. GitHub'da `icerik-uretim-v3` deposunu oluştur ve kodu gönder (aşağıdaki 1. adım).
-3. Coolify'da mevcut uygulama → **Configuration → General** → **Repository** alanını `icerik-uretim-v3` yap (Source/Git bölümü) → **Save** → **Redeploy**.
-4. Persistent Storage (`/data`) aynı kaldığı için veriler olduğu gibi gelir; ilk açılışta veritabanı v3'e yükseltilir.
+2. GitHub'da `icerik-uretim-v4` deposunu oluştur ve kodu gönder (aşağıdaki 1. adım).
+3. Coolify'da mevcut uygulama → **Configuration → General** → **Repository** alanını `icerik-uretim-v4` yap (Source/Git bölümü) → **Save** → **Redeploy**.
+4. Persistent Storage (`/data`) aynı kaldığı için veriler olduğu gibi gelir; ilk açılışta veritabanı v4'e yükseltilir.
 5. v1'den geliyorsan: **İşletmeler → (işletme) → Görsel kütüphanesi → “Tanımı olmayanları analiz et”** ile eski görsellerin tanımlarını oluştur.
 6. **Ayarlar → Model profilleri**'nden ek profillerini (G1, G2 …) oluştur.
+7. Her işletme için **İşletmeler → Marka stili** bölümüne 2–3 beğendiğin paylaşımı yükleyip **Stil özeti çıkar**.
 
-**Alternatif – yeni Coolify uygulaması:** v3'ü yeni uygulama olarak kur (aşağıdaki adımlar), kurulum ekranında geçici hesap aç, **Ayarlar → Yedekten geri yükle** ile eski yedeği yükle, sonra alan adını eski uygulamadan alıp yenisine ver.
+**Alternatif – yeni Coolify uygulaması:** v4'ü yeni uygulama olarak kur (aşağıdaki adımlar), kurulum ekranında geçici hesap aç, **Ayarlar → Yedekten geri yükle** ile eski yedeği yükle, sonra alan adını eski uygulamadan alıp yenisine ver.
 
 > Not: v1'de “İstem şablonları”nın ana talimatını değiştirdiysen yeni sürümde de seninki kullanılır. Yeni (daha kısa) talimat için **Ayarlar → İstem şablonları → Varsayılana dön**.
 
@@ -24,15 +25,15 @@ Veritabanı otomatik güncellenir; işletmeler, görseller, içerikler ve API an
 
 ## 1. GitHub deposunu oluştur
 
-1. GitHub’da **New repository** → ad: `icerik-uretim-v3` → **Private** → README eklemeden oluştur.
+1. GitHub’da **New repository** → ad: `icerik-uretim-v4` → **Private** → README eklemeden oluştur.
 2. ZIP’i aç, klasörün içinde terminalden:
 
 ```bash
 git init
 git add .
-git commit -m "İçerik Üretim v3"
+git commit -m "İçerik Üretim v4"
 git branch -M main
-git remote add origin https://github.com/profiteroldr/icerik-uretim-v3.git
+git remote add origin https://github.com/profiteroldr/icerik-uretim-v4.git
 git push -u origin main
 ```
 
@@ -53,7 +54,7 @@ git push -u origin main
 
 ## 3. Coolify’da uygulamayı oluştur
 
-1. Proje seç → **+ New** → **Private Repository (with GitHub App)** → `icerik-uretim-v3` → branch `main`.
+1. Proje seç → **+ New** → **Private Repository (with GitHub App)** → `icerik-uretim-v4` → branch `main`.
 2. **Build Pack:** `Dockerfile` (Nixpacks değil).
 3. **Ports Exposes:** `3000`
 4. **Domains:** `https://icerik.girisimcell.com.tr`

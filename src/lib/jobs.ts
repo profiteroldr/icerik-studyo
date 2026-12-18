@@ -1,5 +1,6 @@
 import { getDb } from "./db";
-import { aspectInfo, contentTypeLabel, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
+import crypto from "crypto";
+import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
 import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
 import { readDataFile, saveOutput, toDataUrl } from "./storage";
@@ -19,6 +20,9 @@ export type NewJob = {
   text_position: string;
   auto_approve: boolean;
   profile_id?: number | null;
+  composition?: string;
+  extra_story?: boolean;
+  plan?: Plan | null;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -27,13 +31,14 @@ export type NewJob = {
 const running = new Set<number>();
 const now = () => new Date().toISOString().replace("T", " ").slice(0, 19);
 
-export function createJob(input: NewJob): number {
+function insertJob(input: NewJob, series?: { id: string; index: number }): number {
   const ms = getModelSettings(input.profile_id);
   const info = getDb()
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
-        text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name,
+        composition, extra_story, series_id, series_index)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -51,14 +56,59 @@ export function createJob(input: NewJob): number {
       input.revise_note ?? "",
       JSON.stringify(input.asset_ids),
       ms.profileId,
-      ms.profileName
+      ms.profileName,
+      input.composition ?? "auto",
+      input.extra_story ? 1 : 0,
+      series?.id ?? null,
+      series?.index ?? null
     );
   const id = Number(info.lastInsertRowid);
+  if (input.plan) updateJob(id, { plan: input.plan, caption: input.plan.caption, hashtags: input.plan.hashtags });
+  return id;
+}
+
+export function createJob(input: NewJob): number {
+  const id = insertJob(input);
   const job = getJob(id)!;
-  if (job.kind === "full") schedule(id, (j, b) => runPlanStage(j, b, true));
+  if (job.kind === "full" && input.plan) schedule(id, runImageStage);
+  else if (job.kind === "full") schedule(id, (j, b) => runPlanStage(j, b, true));
   else if (job.kind === "revise_image") schedule(id, runReviseImage);
   else if (job.kind === "caption") schedule(id, runCaption);
   return id;
+}
+
+/** N jobs share one text call (cheaper per post, consistent campaign). */
+export function createSeries(input: NewJob, count: number): number[] {
+  const sid = crypto.randomBytes(8).toString("hex");
+  const ids: number[] = [];
+  for (let i = 0; i < count; i++) ids.push(insertJob(input, { id: sid, index: i + 1 }));
+  for (const id of ids.slice(1)) updateJob(id, { step: "Seri planı bekleniyor" });
+  schedule(ids[0], (j, b) => runSeriesPlan(j, b, ids));
+  return ids;
+}
+
+/** Same approved plan, new image only (no text-model call). */
+export function regenerateJob(parentId: number): number {
+  const p = getJob(parentId);
+  if (!p || !p.plan || p.kind === "caption") throw new Error("Yeniden üretilecek plan bulunamadı.");
+  return createJob({
+    business_id: p.business_id,
+    kind: "full",
+    content_type: p.content_type,
+    aspect: p.aspect,
+    logo_mode: p.logo_mode,
+    contact_mode: p.contact_mode,
+    logo_asset_id: p.logo_asset_id,
+    text_mode: p.text_mode,
+    text_position: p.text_position,
+    auto_approve: true,
+    profile_id: p.profile_id,
+    composition: p.composition,
+    extra_story: !!p.extra_story,
+    plan: p.plan,
+    note: p.note,
+    asset_ids: p.asset_ids,
+  });
 }
 
 /** User approved (and possibly edited) the plan: generate the image. */
@@ -147,13 +197,31 @@ function businessBlock(b: Business) {
 function staticSystem(b: Business, contentType: string) {
   const prompts = getPrompts();
   const typePrompt = prompts.types[contentType as keyof typeof prompts.types] ?? "";
+  const rules = dislikeRules(b);
   return `${prompts.system}
 
 İÇERİK TÜRÜ: ${contentTypeLabel(contentType)}
 ${typePrompt}
 
 İŞLETME
-${businessBlock(b)}`;
+${businessBlock(b)}${b.style_summary.trim() ? `\n\nMARKA STİLİ (tasarımlarda bu çizgiyi koru):\n${b.style_summary.trim()}` : ""}${
+    rules.tr.length ? `\n\nBU İŞLETMEDE SIK YAPILAN HATALAR – KAÇIN:\n- ${rules.tr.join("\n- ")}` : ""
+  }`;
+}
+
+/** Most frequent thumbs-down reasons of this business become short rules. */
+export function dislikeRules(b: Business): { tr: string[]; en: string[] } {
+  const rows = getDb()
+    .prepare("SELECT feedback_reasons FROM jobs WHERE business_id = ? AND rating = -1 ORDER BY id DESC LIMIT 30")
+    .all(b.id) as { feedback_reasons: string }[];
+  const count = new Map<string, number>();
+  for (const r of rows) {
+    try {
+      for (const id of JSON.parse(r.feedback_reasons) as string[]) count.set(id, (count.get(id) ?? 0) + 1);
+    } catch {}
+  }
+  const top = [...count.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id]) => DISLIKE_REASONS.find((d) => d.id === id)).filter(Boolean);
+  return { tr: top.map((d) => d!.rule_tr).filter(Boolean), en: top.map((d) => d!.rule_en).filter(Boolean) };
 }
 
 export function parsePlan(text: string): Plan {
@@ -299,8 +367,14 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
         : "İletişim bilgisi görselde yer almayacak.";
 
   const feedback = feedbackBlock(b, job.content_type);
+  const comp = compositionInfo(job.composition);
+  const compLine =
+    comp.id === "auto"
+      ? "KOMPOZİSYON: Konsepte en uygun kompozisyonu sen seç."
+      : `KOMPOZİSYON (sabit): ${comp.label}. Bu kompozisyon görsel modeline hazır tarif olarak verilecek; image_prompt'ta onu yeniden tarif etme, yalnızca bu içeriğe özgü sahne detaylarını (arka plan rengi/dokusu, aksesuarlar, ışık tonu, metin alanı) en fazla 60 kelimeyle yaz.`;
   const user = [
-    `GÖRSEL BOYUTU: ${asp.id} (${asp.w}x${asp.h})`,
+    `GÖRSEL BOYUTU: ${asp.id} (${asp.w}x${asp.h})${job.extra_story ? " – aynı görselden 9:16 hikâye sürümü de çıkarılacak; ana öğe ortada ve kenarlarda pay bırakılmalı." : ""}`,
+    compLine,
     `METİN: ${textLine}`,
     `LOGO: ${logoLine}`,
     `İLETİŞİM: ${contactLine}`,
@@ -339,6 +413,72 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
   return "awaiting";
 }
 
+// ---------- series: one text call, N plans ----------
+
+async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"done" | "awaiting"> {
+  const ms = getModelSettings(leader.profile_id);
+  const gs = getGenSettings();
+  try {
+    if (!ms.textModel) throw new Error("Seçili profilde metin modeli yok.");
+    const provider = getProvider(ms.textProviderId);
+    for (const id of ids) updateJob(id, { status: "running", step: "Seri planı hazırlanıyor" });
+    const assets = loadAssets(leader);
+    const asImage = assets.filter((a) => gs.sendImages || !a.description.trim());
+    const refLines = assets.map((a, i) => `${i + 1}. ${KIND_LABEL[a.kind] ?? a.kind}${a.description.trim() ? ` – ${a.description.trim()}` : ""}`);
+    const comp = compositionInfo(leader.composition);
+    const n = ids.length;
+    const user = [
+      `GÖREV: Aynı kampanyanın parçası olan ${n} FARKLI gönderi planı hazırla. Ortak görsel dil ve ton korunsun ama her gönderinin başlığı, açısı ve sahnesi farklı olsun (örn. ürün tanıtımı, fayda, detay, kullanım, çağrı). Yanıt: {"plans": [${n} plan]}.`,
+      `GÖRSEL BOYUTU: ${aspectInfo(leader.aspect).id}`,
+      comp.id === "auto" ? "KOMPOZİSYON: Her plan için uygun olanı seç." : `KOMPOZİSYON (sabit): ${comp.label}. image_prompt'ta yalnızca sahneye özgü detayları en fazla 60 kelimeyle yaz.`,
+      leader.text_mode === "system"
+        ? `METİN: Görsel üstü metinler sistem tarafından ${zoneLabel(leader.text_position)} bölüme basılacak; image_prompt'ta görselde yazı olmamasını ve o bölümün sade kalmasını iste.`
+        : leader.text_mode === "none"
+          ? "METİN: Görselde metin olmayacak."
+          : "METİN: Görsel üstü metinleri görsel modeli yazacak; yerleşimi tarif et.",
+      refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "",
+      feedbackBlock(b, leader.content_type),
+      `KULLANICI NOTU (kampanya teması): ${leader.note.trim() || "(yok)"}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+    const images = await Promise.all(asImage.map((a) => toDataUrl(a.file, 768)));
+    const { text, cost } = await chatText({
+      provider,
+      model: ms.textModel,
+      system: staticSystem(b, leader.content_type),
+      user,
+      images,
+      schema: "series",
+      reasoning: gs.reasoning,
+      maxTokens: 1500 + 900 * n,
+    });
+    let raw: unknown;
+    try {
+      const t = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "");
+      raw = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+    } catch {
+      throw new Error("Metin modeli seri için geçerli JSON döndürmedi.");
+    }
+    const list = ((raw as { plans?: unknown[] }).plans ?? []).map((p) => parsePlan(JSON.stringify(p)));
+    if (!list.length) throw new Error("Metin modeli seri planı döndürmedi.");
+    const share = cost / n;
+    ids.forEach((id, i) => {
+      const plan = list[i % list.length];
+      updateJob(id, { plan, caption: plan.caption, hashtags: plan.hashtags, text_model: ms.textModel, cost: share });
+    });
+    for (const id of ids.slice(1)) {
+      if (leader.auto_approve) schedule(id, runImageStage);
+      else updateJob(id, { status: "awaiting", step: "Plan onay bekliyor" });
+    }
+    if (leader.auto_approve) return runImageStage(getJob(leader.id)!, b);
+    return "awaiting";
+  } catch (e) {
+    for (const id of ids.slice(1)) updateJob(id, { status: "failed", error: (e as Error).message, finished_at: now() });
+    throw e;
+  }
+}
+
 // ---------- stage 2: image ----------
 
 function overlayTextFor(job: Job, plan: Plan, b: Business): OverlayText | null {
@@ -353,8 +493,9 @@ function overlayTextFor(job: Job, plan: Plan, b: Business): OverlayText | null {
   };
 }
 
-function imagePrompt(plan: Plan, job: Job, b: Business, refs: Asset[], contacts: string[], logo: Asset | null) {
-  const lines: string[] = [plan.image_prompt, ""];
+function imagePrompt(plan: Plan, job: Job, b: Business, refs: Asset[], contacts: string[], logo: Asset | null, offset = 0) {
+  const recipe = compositionInfo(job.composition).recipe;
+  const lines: string[] = recipe ? [recipe, plan.image_prompt, ""] : [plan.image_prompt, ""];
   if (job.text_mode === "ai") {
     const texts: string[] = [];
     if (plan.headline) texts.push(`- Headline: "${plan.headline}"`);
@@ -378,12 +519,17 @@ function imagePrompt(plan: Plan, job: Job, b: Business, refs: Asset[], contacts:
   if (refs.length) {
     lines.push("Reference images (in attached order):");
     refs.forEach((a, i) => {
-      if (a.kind === "product") lines.push(`- Image ${i + 1}: the product. Keep it exactly identical (shape, color, pattern, label, proportions).`);
-      else if (a.kind === "model") lines.push(`- Image ${i + 1}: the model. Preserve the person's face and identity exactly.`);
-      else if (a.kind === "logo") lines.push(`- Image ${i + 1}: the brand logo. Place it as provided; do not redraw or alter it.`);
+      const n = i + 1 + offset;
+      if (a.kind === "product") lines.push(`- Image ${n}: the product. Keep it exactly identical (shape, color, pattern, label, proportions).`);
+      else if (a.kind === "model") lines.push(`- Image ${n}: the model. Preserve the person's face and identity exactly.`);
+      else if (a.kind === "logo") lines.push(`- Image ${n}: the brand logo. Place it as provided; do not redraw or alter it.`);
+      else if (a.kind === "style")
+        lines.push(`- Image ${n}: STYLE reference only. Match its mood, lighting, color grading and overall feel; do NOT copy its objects, people or text.`);
     });
     lines.push("");
   }
+  for (const r of dislikeRules(b).en) lines.push(r);
+  if (job.extra_story) lines.push("Keep the main subject centered with generous safe margins on all sides (the image will also be reused in a taller format).");
   if (job.logo_mode === "overlay" && logo) lines.push(`Keep the ${POSITION_EN[b.logo_position] ?? "top-right corner"} clean; do not draw any logo.`);
   if (job.logo_mode === "none" || !logo) lines.push("Do not draw any logo, watermark or brand mark.");
   if (job.contact_mode === "overlay" && contacts.length) lines.push("Keep the bottom 7% of the image simple, with no text.");
@@ -426,12 +572,15 @@ async function runImageStage(job: Job, b: Business): Promise<"done"> {
   const logo = logoAsset(job, b);
   const refs = [...assets];
   if (logo && job.logo_mode === "ai") refs.push(logo);
+  const style = styleAsset(b);
+  if (style) refs.push(style);
   updateJob(job.id, { step: "Görsel üretiliyor" });
   const img = await renderImage(job, imagePrompt(plan, job, b, refs, contactItems(b), logo), refs);
   addCost(job, img.cost);
   updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model });
   const files = await finalize(job, b, img.image, plan);
   updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
+  await afterImage(getJob(job.id)!, b);
   return "done";
 }
 
@@ -457,7 +606,117 @@ async function runReviseImage(job: Job, b: Business): Promise<"done"> {
   updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model, cost: img.cost });
   const files = await finalize(job, b, img.image, parent.plan);
   updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
+  await afterImage(getJob(job.id)!, b);
   return "done";
+}
+
+function styleAsset(b: Business): Asset | null {
+  if (!getGenSettings().styleImage) return null;
+  const r = getDb().prepare("SELECT * FROM assets WHERE business_id = ? AND kind = 'style' ORDER BY id DESC LIMIT 1").get(b.id) as Asset | undefined;
+  return r ?? null;
+}
+
+/** Quality check + optional free story version after an image is ready. */
+async function afterImage(job: Job, b: Business) {
+  if (getGenSettings().qc && job.raw_file) {
+    updateJob(job.id, { step: "Kalite kontrolü" });
+    try {
+      const r = await qualityCheck(job, b);
+      if (r) {
+        updateJob(job.id, { qc: { ok: r.ok, issues: r.issues } });
+        addCost(job, r.cost);
+      }
+    } catch (e) {
+      console.error("qc", job.id, e);
+    }
+  }
+  if (job.extra_story && job.aspect !== "9:16") {
+    try {
+      await deriveSize(job.id, "9:16", true);
+    } catch (e) {
+      console.error("story", job.id, e);
+    }
+  }
+}
+
+async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issues: string[]; cost: number } | null> {
+  const ms = getModelSettings(job.profile_id);
+  if (!ms.textModel || !ms.textProviderId || !job.raw_file || !job.plan) return null;
+  const provider = getProvider(ms.textProviderId);
+  const product = loadAssets(job).find((a) => a.kind === "product");
+  const images = [await toDataUrl(job.raw_file, 768)];
+  if (product) images.push(await toDataUrl(product.file, 512));
+  const checks: string[] = [];
+  if (product) checks.push("Ürün, Görsel 2'deki referansa göre belirgin şekilde değişmiş mi (şekil, renk, desen, etiket)?");
+  if (job.text_mode === "ai") {
+    const t = [job.plan.headline, job.plan.subtext, job.plan.cta].filter(Boolean).map((x) => `"${x}"`).join(", ");
+    checks.push(`Görseldeki yazılar şu metinlerle birebir aynı ve doğru yazılmış mı: ${t}? Fazladan/bozuk harf var mı?`);
+  } else checks.push("Görselde herhangi bir yazı, harf veya sayı var mı? (Olmamalı.)");
+  if (job.logo_mode !== "ai") checks.push("Görselde logo veya marka işareti çizilmiş mi? (Olmamalı.)");
+  checks.push("Ana öğe kadrajdan taşmış veya kesilmiş mi?");
+  checks.push("Belirgin yapay zekâ bozulması (eriyen nesneler, bozuk eller/yüz) var mı?");
+  const { text, cost } = await chatText({
+    provider,
+    model: ms.textModel,
+    system:
+      "Sosyal medya görsellerini denetleyen bir kalite kontrol uzmanısın. Yalnızca gerçek ve belirgin sorunları bildir; estetik tercihleri sorun sayma. Yanıt: {\"ok\": boolean, \"issues\": [kısa Türkçe maddeler]}. Sorun yoksa ok=true ve issues boş.",
+    user: `Görsel 1: üretilen görsel.${product ? " Görsel 2: ürünün referans fotoğrafı." : ""}\nKontrol et:\n- ${checks.join("\n- ")}`,
+    images,
+    schema: "qc",
+    reasoning: "low",
+    maxTokens: 800,
+  });
+  const t = text.trim().replace(/^```(?:json)?/i, "").replace(/```$/, "");
+  const j = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)) as { ok?: boolean; issues?: unknown[] };
+  const issues = (j.issues ?? []).map(String).filter(Boolean).slice(0, 6);
+  return { ok: issues.length === 0 && j.ok !== false, issues, cost };
+}
+
+/** Another aspect ratio from the same AI image – no AI call, no cost. */
+export async function deriveSize(parentId: number, aspect: string, internal = false): Promise<number> {
+  const parent = getJob(parentId);
+  if (!parent || (!internal && parent.status !== "done") || !parent.raw_file || !parent.plan) throw new Error("Tamamlanmış içerik bulunamadı.");
+  if (!ASPECTS.some((a) => a.id === aspect)) throw new Error("Geçersiz boyut.");
+  if (aspect === parent.aspect) throw new Error("İçerik zaten bu boyutta.");
+  const b = getBusiness(parent.business_id);
+  if (!b) throw new Error("İşletme bulunamadı.");
+  const info = getDb()
+    .prepare(
+      `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
+        text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file, profile_id, profile_name, composition)
+       VALUES (?, 'resize', ?, 'running', 'Boyut hazırlanıyor', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .run(
+      parent.business_id,
+      parent.id,
+      parent.content_type,
+      aspect,
+      parent.logo_mode,
+      parent.contact_mode,
+      parent.logo_asset_id,
+      parent.text_mode,
+      parent.text_position,
+      parent.note,
+      JSON.stringify(parent.asset_ids),
+      JSON.stringify(parent.plan),
+      parent.caption,
+      JSON.stringify(parent.hashtags),
+      parent.text_model,
+      parent.image_model,
+      parent.raw_file,
+      parent.profile_id,
+      parent.profile_name,
+      parent.composition
+    );
+  const id = Number(info.lastInsertRowid);
+  try {
+    const job = getJob(id)!;
+    const files = await finalize(job, b, readDataFile(parent.raw_file), parent.plan, parent.raw_file);
+    updateJob(id, { output_file: files.outFile, status: "done", step: "Tamamlandı", finished_at: now(), qc: parent.qc });
+  } catch (e) {
+    updateJob(id, { status: "failed", error: (e as Error).message, finished_at: now() });
+  }
+  return id;
 }
 
 async function runCaption(job: Job, b: Business): Promise<"done"> {

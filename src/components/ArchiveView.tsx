@@ -96,7 +96,9 @@ export default function ArchiveView() {
                 </div>
                 <div className="muted">
                   {contentTypeLabel(j.content_type)}
-                  {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : j.kind === "retext" ? " · metin" : ""} · {fmtDate(j.created_at)}
+                  {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : j.kind === "retext" ? " · metin" : j.kind === "resize" ? " · boyut" : ""}
+                  {j.series_index ? ` · seri #${j.series_index}` : ""}
+                  {j.qc && !j.qc.ok ? " · ⚠ kontrol" : ""} · {fmtDate(j.created_at)}
                   {j.profile_name && <div>{j.profile_name}</div>}
                 </div>
               </div>
