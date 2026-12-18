@@ -422,7 +422,17 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
   const images = await Promise.all(asImage.map((a) => toDataUrl(a.file, 768)));
   const system = staticSystem(b, job.content_type);
   const call = (u: string) =>
-    chatText({ provider, model: ms.textModel, system, user: u, images, json: true, reasoning: gs.reasoning, maxTokens: 2500 });
+    chatText({
+      provider,
+      model: ms.textModel,
+      system,
+      user: u,
+      images,
+      json: true,
+      reasoning: gs.reasoning,
+      maxTokens: 2500,
+      tag: { business_id: b.id, job_id: job.id, kind: "plan" },
+    });
 
   let { text, cost } = await call(user);
   let plan = parsePlan(text);
@@ -484,6 +494,7 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
       user,
       images,
       schema: "series",
+      tag: { business_id: b.id, job_id: leader.id, kind: "series" },
       reasoning: gs.reasoning,
       maxTokens: 1500 + 900 * n,
     });
@@ -584,7 +595,15 @@ async function renderImage(job: Job, prompt: string, refs: Asset[], extraRefs: s
   if (!ms.imageModel) throw new Error("Ayarlar'da görsel modeli seçilmemiş.");
   const provider = getProvider(ms.imageProviderId);
   const images = [...extraRefs, ...(await Promise.all(refs.map((a) => toDataUrl(a.file, 1536))))];
-  const { image, cost } = await generateImage({ provider, model: ms.imageModel, prompt, images, aspect: job.aspect, imageSize: gs.imageSize });
+  const { image, cost } = await generateImage({
+    provider,
+    model: ms.imageModel,
+    prompt,
+    images,
+    aspect: job.aspect,
+    imageSize: gs.imageSize,
+    tag: { business_id: job.business_id, job_id: job.id, kind: job.kind === "revise_image" ? "revise" : "image" },
+  });
   return { image, cost, model: ms.imageModel };
 }
 
@@ -705,6 +724,7 @@ async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issue
     user: `Görsel 1: üretilen görsel.${product ? " Görsel 2: ürünün referans fotoğrafı." : ""}\nKontrol et:\n- ${checks.join("\n- ")}`,
     images,
     schema: "qc",
+    tag: { business_id: b.id, job_id: job.id, kind: "qc" },
     reasoning: "low",
     maxTokens: 800,
   });
@@ -780,7 +800,18 @@ async function runCaption(job: Job, b: Business): Promise<"done"> {
   ]
     .filter(Boolean)
     .join("\n\n");
-  const call = (u: string) => chatText({ provider, model: ms.textModel, system, user: u, images: [], json: true, reasoning: gs.reasoning, maxTokens: 2000 });
+  const call = (u: string) =>
+    chatText({
+      provider,
+      model: ms.textModel,
+      system,
+      user: u,
+      images: [],
+      json: true,
+      reasoning: gs.reasoning,
+      maxTokens: 2000,
+      tag: { business_id: b.id, job_id: job.id, kind: "caption" },
+    });
   let { text, cost } = await call(user);
   let plan = parsePlan(text);
   const issues = validatePlan({ ...parent.plan, caption: plan.caption, hashtags: plan.hashtags }, b, "none");
@@ -882,6 +913,7 @@ export function analyzeAssets(ids: number[]) {
           images: [await toDataUrl(a.file, 768)],
           reasoning: "low",
           maxTokens: 600,
+          tag: { business_id: a.business_id, kind: "analysis" },
         });
         const ai = text.replace(/\s+/g, " ").trim().slice(0, 400);
         // Imported products keep their name/price in front of the AI description.

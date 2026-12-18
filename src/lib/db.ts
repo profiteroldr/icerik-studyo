@@ -161,6 +161,29 @@ const MIGRATIONS: string[] = [
   ALTER TABLE assets ADD COLUMN source_url TEXT NOT NULL DEFAULT '';
   ALTER TABLE assets ADD COLUMN base_description TEXT NOT NULL DEFAULT '';
   `,
+  // v7: every AI call is logged with tokens and cost
+  `
+  CREATE TABLE usage_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER,
+    job_id INTEGER,
+    kind TEXT NOT NULL,
+    provider TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    tokens_in INTEGER NOT NULL DEFAULT 0,
+    tokens_out INTEGER NOT NULL DEFAULT 0,
+    cost REAL NOT NULL DEFAULT 0,
+    legacy INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_usage_business ON usage_log(business_id, created_at);
+  CREATE INDEX idx_usage_created ON usage_log(created_at);
+  INSERT INTO usage_log (business_id, job_id, kind, model, cost, legacy, created_at)
+    SELECT business_id, id, 'eski', COALESCE(NULLIF(image_model, ''), text_model), cost, 1, created_at FROM jobs WHERE cost > 0;
+  INSERT INTO usage_log (business_id, kind, cost, legacy, created_at)
+    SELECT NULL, 'analysis', CAST(value AS REAL), 1, COALESCE((SELECT MIN(created_at) FROM jobs), datetime('now'))
+    FROM settings WHERE key = 'cost.analysis' AND CAST(value AS REAL) > 0;
+  `,
 ];
 
 function migrate(db: Database.Database) {

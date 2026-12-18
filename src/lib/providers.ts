@@ -2,6 +2,7 @@ import { getDb } from "./db";
 import { decrypt } from "./crypto";
 import { dataUrlToBuffer } from "./storage";
 import type { ProviderType } from "./content";
+import { googleUsage, logUsage, oaUsage, UsageTag } from "./usage";
 
 export type Provider = { id: number; name: string; type: ProviderType; baseUrl: string; apiKey: string };
 export type ModelInfo = { id: string; name: string; outputs?: string[]; inputs?: string[]; price?: string; sort?: number };
@@ -234,6 +235,7 @@ export async function chatText(opts: {
   schema?: SchemaName;
   reasoning?: "low" | "default";
   maxTokens?: number;
+  tag?: UsageTag;
 }): Promise<{ text: string; cost: number }> {
   const { provider: p, model } = opts;
   const reasoning = opts.reasoning ?? "low";
@@ -266,6 +268,7 @@ export async function chatText(opts: {
       .filter((x: { thought?: boolean }) => !x.thought)
       .map((x: { text?: string }) => x.text ?? "")
       .join("");
+    logUsage(opts.tag, { provider: p.name, model, usage: googleUsage(j), cost: 0 });
     return { text, cost: 0 };
   }
 
@@ -299,7 +302,9 @@ export async function chatText(opts: {
   if (!res.ok) throw new Error("Metin modeli hatası " + (await readError(res)));
   const j = await res.json();
   if (j.error) throw new Error("Metin modeli hatası: " + (j.error.message ?? JSON.stringify(j.error)));
-  return { text: messageText(j.choices?.[0]?.message?.content), cost: Number(j.usage?.cost ?? 0) || 0 };
+  const cost = Number(j.usage?.cost ?? 0) || 0;
+  logUsage(opts.tag, { provider: p.name, model, usage: oaUsage(j), cost });
+  return { text: messageText(j.choices?.[0]?.message?.content), cost };
 }
 
 // ---------- image ----------
@@ -318,6 +323,7 @@ export async function generateImage(opts: {
   images: string[];
   aspect: string;
   imageSize?: "1K" | "2K";
+  tag?: UsageTag;
 }): Promise<{ image: Buffer; cost: number }> {
   const { provider: p, model } = opts;
   const big = opts.imageSize === "2K";
@@ -345,6 +351,7 @@ export async function generateImage(opts: {
       const txt = parts.map((x: { text?: string }) => x.text ?? "").join(" ").trim();
       throw new Error("Model görsel döndürmedi." + (txt ? ` Model yanıtı: ${txt.slice(0, 300)}` : ""));
     }
+    logUsage(opts.tag, { provider: p.name, model, usage: googleUsage(j), cost: 0 });
     return { image: Buffer.from(imgPart.inlineData.data, "base64"), cost: 0 };
   }
 
@@ -391,5 +398,7 @@ export async function generateImage(opts: {
     const txt = messageText(msg.content).trim();
     throw new Error("Model görsel döndürmedi." + (txt ? ` Model yanıtı: ${txt.slice(0, 300)}` : ""));
   }
-  return { image: await imageFromUrl(url), cost: Number(j.usage?.cost ?? 0) || 0 };
+  const cost = Number(j.usage?.cost ?? 0) || 0;
+  logUsage(opts.tag, { provider: p.name, model, usage: oaUsage(j), cost });
+  return { image: await imageFromUrl(url), cost };
 }

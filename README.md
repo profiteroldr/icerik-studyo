@@ -1,11 +1,30 @@
-# İçerik Üretim v6
+# İçerik Üretim v7
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v6` (önceki fazlar: `icerik-uretim-v1` … `v5`)
+Depo: `icerik-uretim-v7` (önceki fazlar: `icerik-uretim-v1` … `v6`)
 
 ---
+
+## v7'de neler değişti?
+
+**Veriler** sayfası (sol menü) ve her yapay zekâ çağrısının kaydı.
+
+| Gösterilen | Açıklama |
+|---|---|
+| Toplam maliyet, toplam token (giriş/çıkış) | Seçilen dönemde tüm çağrılar: plan, seri planı, görsel, revizyon, kalite kontrolü, açıklama yenileme, görsel analizi, stil özeti |
+| Üretilen içerik | Tamamlanan yeni içerikler + görsel revizyonları; ücretsiz türetilenler (metni yeniden basma, başka boyut) ayrıca |
+| İçerik başına maliyet / token | Toplam ÷ içerik sayısı |
+| İşletmelere göre tablo | Her işletme için içerik, token, maliyet, içerik başına $ ve token; toplam satırı |
+| Çağrı türüne ve modele göre | Paranın nereye gittiğini gösterir |
+| Günlük maliyet grafiği | Dönem içindeki günler |
+| Filtreler | Bu ay, geçen ay, son 30 gün, bu yıl, tümü, özel tarih aralığı; işletme seçimi |
+| CSV indir | İşletme tablosu Excel'de açılır (`;` ayraçlı, Türkçe karakter uyumlu) |
+
+Notlar:
+- Tokenlar sağlayıcının bildirdiği değerlerdir (OpenRouter: `usage`, Google: `usageMetadata`). Google'a doğrudan bağlantı maliyet bildirmediği için o çağrılar $0 görünür; tokenları sayılır.
+- v7 öncesi içeriklerin yalnızca maliyeti biliniyor (token kaydı yoktu); bunlar “v7 öncesi kayıt” olarak taşınır. İçerik başına token yalnızca token bilgisi olan içerikler üzerinden hesaplanır.
 
 ## v6'da neler değişti?
 
@@ -156,7 +175,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v6/
+icerik-uretim-v7/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi
@@ -175,6 +194,7 @@ icerik-uretim-v6/
 │     ├─ fonts.ts               # yazı tipi setleri
 │     ├─ profiles.ts            # model profilleri
 │     ├─ productImport.ts       # ürün linkinden içe aktarma
+│     ├─ usage.ts               # yapay zekâ çağrı kaydı (token + maliyet)
 │     ├─ content.ts             # içerik türleri, boyutlar, varsayılan istemler
 │     └─ backup.ts              # yedekleme / geri yükleme
 └─ test/mock-openrouter.mjs     # yerel test için sahte OpenRouter/Google sunucusu

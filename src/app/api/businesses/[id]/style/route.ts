@@ -29,6 +29,7 @@ export const POST = route<Ctx>(async (_req, { params }) => {
     images: await Promise.all(styles.map((s) => toDataUrl(s.file, 768))),
     reasoning: "low",
     maxTokens: 700,
+    tag: { business_id: id, kind: "style" },
   });
   const summary = text.replace(/\s+/g, " ").trim().slice(0, 800);
   if (!summary) throw new HttpError(502, "Model stil özeti döndürmedi.");
