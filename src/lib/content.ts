@@ -1,9 +1,29 @@
 export const CONTENT_TYPES = [
-  { id: "reklam", label: "Reklam" },
-  { id: "tanitim", label: "Tanıtım" },
-  { id: "bilgi", label: "Bilgi" },
-  { id: "kampanya", label: "Kampanya / İndirim" },
-  { id: "ozel_gun", label: "Özel Gün" },
+  {
+    id: "reklam",
+    label: "Reklam",
+    desc: "Amaç satış ve dönüşüm. Ürünün en güçlü faydası dikkat çekici bir başlıkla öne çıkar; görsel temiz, ürün odaklı ve profesyonel reklam görünümündedir. Net bir eylem çağrısı kullanılır (ör. “Hemen sipariş ver”).",
+  },
+  {
+    id: "tanitim",
+    label: "Tanıtım",
+    desc: "Amaç ürünü/hizmeti tanıtmak ve marka algısı oluşturmak. Özellikler, kullanım alanı ve kalite anlatılır; satış baskısı düşüktür. Görsel estetik, katalog/yaşam tarzı hissindedir. Eylem çağrısı yumuşaktır (ör. “Koleksiyonu keşfet”).",
+  },
+  {
+    id: "bilgi",
+    label: "Bilgi",
+    desc: "Amaç takipçiye faydalı bilgi vermek (ipucu, öneri, merak edilenler). Başlık bir bilgi veya soru içerir; açıklama madde madde ya da kısa paragraflarla yazılır. Görsel sade ve okunaklıdır; sonda işletmeye nazik bir yönlendirme yapılır.",
+  },
+  {
+    id: "kampanya",
+    label: "Kampanya / İndirim",
+    desc: "Amaç kampanya, indirim veya duyuruyu duyurmak; öne çıkan ürün değil fırsattır. İndirim oranı, tarih ve koşulları mutlaka nota yaz – sistem uydurmaz, not boşsa genel kampanya dili kullanır. Görsel enerjik ve dikkat çekicidir, aciliyet hissi verir.",
+  },
+  {
+    id: "ozel_gun",
+    label: "Özel Gün",
+    desc: "Bayram, Anneler Günü, yılbaşı, Cuma gibi günleri kutlamak için. Satış dili kullanılmaz; samimi, saygılı ve duygusal bir ton seçilir. Hangi gün olduğunu nota yaz (ör. “Ramazan Bayramı”); yazmazsan genel bir kutlama yapılır. Ürün varsa zarifçe yerleştirilir.",
+  },
 ] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number]["id"];
 

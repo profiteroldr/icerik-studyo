@@ -337,6 +337,9 @@ export default function GenerateView() {
                       <button key={c.id} className={contentType === c.id ? "on" : ""} onClick={() => setContentType(c.id)}>{c.label}</button>
                     ))}
                   </div>
+                  {CONTENT_TYPES.find((c) => c.id === contentType) && (
+                    <div className="typenote">{CONTENT_TYPES.find((c) => c.id === contentType)!.desc}</div>
+                  )}
                 </div>
                 <div>
                   <h2>Boyut</h2>
