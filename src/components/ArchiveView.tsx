@@ -28,6 +28,24 @@ export default function ArchiveView() {
   const [selecting, setSelecting] = useState(false);
   const [sel, setSel] = useState<number[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function bulkDelete(ids: number[]) {
+    if (!confirm(`${ids.length} içerik kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) return;
+    setDeleting(true);
+    try {
+      const r = await api<{ deleted: number; skipped: number }>("/api/jobs/bulk-delete", { body: { ids } });
+      if (r.skipped) alert(`${r.deleted} içerik silindi. Üretimi süren ${r.skipped} içerik atlandı.`);
+      setSel([]);
+      setSelecting(false);
+      load(0);
+      api<typeof stats>("/api/stats").then(setStats).catch(() => {});
+    } catch (e) {
+      alert((e as Error).message);
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   async function exportZip(ids: number[]) {
     setExporting(true);
@@ -79,6 +97,8 @@ export default function ArchiveView() {
     return () => clearTimeout(t);
   }, [items, load]);
 
+  const selDone = sel.filter((id) => items.find((j) => j.id === id)?.status === "done");
+
   return (
     <div>
       <div className="row between" style={{ marginBottom: 20 }}>
@@ -111,15 +131,18 @@ export default function ArchiveView() {
         <div className="row" style={{ marginLeft: "auto", gap: 6 }}>
           {selecting ? (
             <>
-              <button className="btn small" onClick={() => setSel(items.filter((j) => j.status === "done").map((j) => j.id))}>Görünenlerin tümü</button>
+              <button className="btn small" onClick={() => setSel(items.filter((j) => j.status !== "queued" && j.status !== "running").map((j) => j.id))}>Görünenlerin tümü</button>
               <button className="btn small" onClick={() => setSel([])}>Temizle</button>
-              <button className="btn small primary" disabled={!sel.length || exporting} onClick={() => exportZip(sel)}>
-                {exporting ? "Hazırlanıyor…" : `Seçilenleri indir (${sel.length})`}
+              <button className="btn small primary" disabled={!selDone.length || exporting} onClick={() => exportZip(selDone)}>
+                {exporting ? "Hazırlanıyor…" : `Seçilenleri indir (${selDone.length})`}
+              </button>
+              <button className="btn small danger" disabled={!sel.length || deleting} onClick={() => bulkDelete(sel)}>
+                {deleting ? "Siliniyor…" : `Seçilenleri sil (${sel.length})`}
               </button>
               <button className="btn small" onClick={() => { setSelecting(false); setSel([]); }}>Vazgeç</button>
             </>
           ) : (
-            <button className="btn small" onClick={() => setSelecting(true)}>Toplu indir</button>
+            <button className="btn small" onClick={() => setSelecting(true)}>Toplu seç</button>
           )}
         </div>
       </div>
@@ -134,11 +157,11 @@ export default function ArchiveView() {
               className={`tile ${selecting && sel.includes(j.id) ? "picked" : ""}`}
               onClick={() => {
                 if (!selecting) return setOpen(j.id);
-                if (j.status !== "done") return;
+                if (j.status === "queued" || j.status === "running") return;
                 setSel((x) => (x.includes(j.id) ? x.filter((y) => y !== j.id) : [...x, j.id]));
               }}
             >
-              {selecting && j.status === "done" && <span className="selbox">{sel.includes(j.id) ? "✓" : ""}</span>}
+              {selecting && j.status !== "queued" && j.status !== "running" && <span className="selbox">{sel.includes(j.id) ? "✓" : ""}</span>}
               <div className="img">
                 {j.output_file ? <img src={fileUrl(j.output_file)} alt="" loading="lazy" /> : j.status === "failed" ? "Başarısız" : j.status === "awaiting" ? "Plan onay bekliyor" : "Üretiliyor…"}
               </div>
