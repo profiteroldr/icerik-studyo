@@ -46,6 +46,9 @@ export type Job = {
   series_id: string | null;
   series_index: number | null;
   extra_story: number;
+  plan_source: string;
+  ref_job_id: number | null;
+  ref_headline?: string | null;
   children?: { id: number; aspect: string; output_file: string }[];
   series?: { id: number; series_index: number; status: string }[];
   note: string;
@@ -88,3 +91,21 @@ export type Profile = {
 };
 
 export type Note = { id: number; business_id: number | null; title: string; body: string };
+
+export type PlanItem = {
+  id: number;
+  business_id: number;
+  business_name: string;
+  status: string;
+  content_type: string;
+  aspect: string;
+  composition: string;
+  text_mode: string;
+  note: string;
+  plan: Plan;
+  caption: string;
+  hashtags: string[];
+  output_file: string | null;
+  rating: number | null;
+  created_at: string;
+};

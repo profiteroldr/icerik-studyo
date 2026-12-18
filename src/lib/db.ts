@@ -150,6 +150,11 @@ const MIGRATIONS: string[] = [
   ALTER TABLE jobs ADD COLUMN extra_story INTEGER NOT NULL DEFAULT 0;
   CREATE INDEX idx_jobs_series ON jobs(series_id);
   `,
+  // v5
+  `
+  ALTER TABLE jobs ADD COLUMN plan_source TEXT NOT NULL DEFAULT 'ai';
+  ALTER TABLE jobs ADD COLUMN ref_job_id INTEGER;
+  `,
 ];
 
 function migrate(db: Database.Database) {

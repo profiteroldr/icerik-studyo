@@ -1,6 +1,6 @@
 import { HttpError, json, route } from "@/lib/http";
 import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
-import { getAsset, getBusiness } from "@/lib/repo";
+import { getAsset, getBusiness, getJob } from "@/lib/repo";
 import { createJob, createSeries } from "@/lib/jobs";
 import { getModelSettings, getProfileRow } from "@/lib/settings";
 
@@ -30,7 +30,17 @@ export const POST = route(async (req) => {
   if (!ms.profileId) throw new HttpError(400, "Önce Ayarlar'dan bir model profili oluşturun.");
   if (!ms.textModel || !ms.textProviderId) throw new HttpError(400, `"${ms.profileName}" profilinde metin modeli eksik.`);
   if (b.auto_approve && (!ms.imageModel || !ms.imageProviderId)) throw new HttpError(400, `"${ms.profileName}" profilinde görsel modeli eksik.`);
-  const seriesCount = Math.max(1, Math.min(6, Number(b.series_count) || 1));
+  // Plan source: new AI plan, an archived plan as-is ("copy"), or an archived plan as an example ("reference").
+  const planSource: "ai" | "copy" | "reference" = b.plan_source === "copy" || b.plan_source === "reference" ? b.plan_source : "ai";
+  let refJobId: number | null = null;
+  let copiedPlan = null;
+  if (planSource !== "ai") {
+    const ref = getJob(Number(b.ref_job_id));
+    if (!ref?.plan || ref.kind !== "full") throw new HttpError(400, "Seçilen plan bulunamadı.");
+    refJobId = ref.id;
+    if (planSource === "copy") copiedPlan = { ...ref.plan, caption: ref.caption || ref.plan.caption, hashtags: ref.hashtags.length ? ref.hashtags : ref.plan.hashtags };
+  }
+  const seriesCount = planSource === "copy" ? 1 : Math.max(1, Math.min(6, Number(b.series_count) || 1));
   const input = {
     business_id: businessId,
     content_type: b.content_type,
@@ -46,7 +56,10 @@ export const POST = route(async (req) => {
     extra_story: !!b.extra_story && aspect !== "9:16",
     note: String(b.note ?? "").slice(0, 4000),
     asset_ids: assetIds,
-  } as const;
+    plan: copiedPlan,
+    plan_source: planSource,
+    ref_job_id: refJobId,
+  };
   if (seriesCount > 1) {
     const ids = createSeries({ ...input, kind: "full" }, seriesCount);
     return json({ id: ids[0], ids });

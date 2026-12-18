@@ -1,11 +1,22 @@
-# İçerik Üretim v4
+# İçerik Üretim v5
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v4` (önceki fazlar: `icerik-uretim-v1` … `v3`)
+Depo: `icerik-uretim-v5` (önceki fazlar: `icerik-uretim-v1` … `v4`)
 
 ---
+
+## v5'te neler değişti?
+
+| Yenilik | Açıklama |
+|---|---|
+| **Arşivde plan** | Her içerikte **Planı göster**: başlık, destek metni, CTA, kompozisyon, not, tasarım talimatı ve planın kaynağı. |
+| **Bu planla yeni içerik** | Arşivdeki plandan tek tıkla İçerik Üret ekranına geçilir; plan seçili gelir. |
+| **Arşivden plan kullan** | İçerik Üret → Plan: “Arşivden plan kullan”. Planlarda arama, tüm işletmelerde arama. |
+| – Aynen kullan | Metin modeline gitmez (ücretsiz). Plan onay ekranında düzenlenip görsel üretilir; “Planı görmeden doğrudan üret” açıksa doğrudan görsele geçer. |
+| – Örnek al | Plan yapay zekâya örnek olarak verilir; seçilen ürünlere ve nota göre yeniden yazılır (seri üretimde de çalışır). |
+| **Arşivde arama** | Başlık, açıklama ve nota göre arama. |
 
 ## v4'te neler değişti?
 
@@ -132,7 +143,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v4/
+icerik-uretim-v5/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

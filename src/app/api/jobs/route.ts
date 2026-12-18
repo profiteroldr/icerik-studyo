@@ -15,6 +15,11 @@ export const GET = route(async (req) => {
     args.push(businessId);
   }
   if (status === "done") where.push("j.status = 'done'");
+  const q = (sp.get("q") ?? "").trim();
+  if (q) {
+    where.push("(j.plan LIKE ? OR j.caption LIKE ? OR j.note LIKE ?)");
+    args.push(`%${q}%`, `%${q}%`, `%${q}%`);
+  }
   const w = where.length ? "WHERE " + where.join(" AND ") : "";
   const rows = getDb()
     .prepare(`SELECT j.*, b.name AS business_name FROM jobs j JOIN businesses b ON b.id = j.business_id ${w} ORDER BY j.id DESC LIMIT ? OFFSET ?`)

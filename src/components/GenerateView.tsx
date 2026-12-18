@@ -1,10 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
-import type { Asset, Business, Profile } from "./types";
+import type { Asset, Business, Job, PlanItem, Profile } from "./types";
+import PlanPicker from "./PlanPicker";
 import NoteBar from "./NoteBar";
 import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 
@@ -29,6 +30,10 @@ export default function GenerateView() {
   const [composition, setComposition] = useState("auto");
   const [seriesCount, setSeriesCount] = useState(1);
   const [extraStory, setExtraStory] = useState(false);
+  const pendingPlan = useRef<PlanItem | null>(null);
+  const [planMode, setPlanMode] = useState<"ai" | "archive">("ai");
+  const [refPlan, setRefPlan] = useState<PlanItem | null>(null);
+  const [useAs, setUseAs] = useState<"copy" | "reference">("copy");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
@@ -36,9 +41,35 @@ export default function GenerateView() {
   const [defMsg, setDefMsg] = useState("");
 
   useEffect(() => {
+    const planParam = Number(new URLSearchParams(window.location.search).get("plan")) || null;
     api<Business[]>("/api/businesses")
-      .then((list) => {
+      .then(async (list) => {
         setBusinesses(list);
+        if (planParam) {
+          const j = await api<Job>(`/api/jobs/${planParam}`).catch(() => null);
+          if (j?.plan && list.some((b) => b.id === j.business_id)) {
+            pendingPlan.current = {
+              id: j.id,
+              business_id: j.business_id,
+              business_name: j.business_name ?? "",
+              status: j.status,
+              content_type: j.content_type,
+              aspect: j.aspect,
+              composition: j.composition,
+              text_mode: j.text_mode,
+              note: j.note,
+              plan: j.plan,
+              caption: j.caption,
+              hashtags: j.hashtags,
+              output_file: j.output_file,
+              rating: j.rating,
+              created_at: j.created_at,
+            };
+            setBid(j.business_id);
+            window.history.replaceState(null, "", "/");
+            return;
+          }
+        }
         const saved = Number(storageGet("iu.business"));
         const pick = list.find((b) => b.id === saved) ?? list[0];
         if (storageGet("iu.autoApprove") === "1") setAutoApprove(true);
@@ -75,6 +106,13 @@ export default function GenerateView() {
     if (d.profile_id) setProfileId(d.profile_id);
     if (d.composition) setComposition(d.composition);
     setDefMsg("");
+    if (pendingPlan.current) {
+      choosePlan(pendingPlan.current);
+      setPlanMode("archive");
+      pendingPlan.current = null;
+    } else {
+      setRefPlan(null);
+    }
   }, []);
 
   useEffect(() => {
@@ -83,6 +121,17 @@ export default function GenerateView() {
     setSelected([]);
     loadBiz(bid).catch((e) => setErr(e.message));
   }, [bid, loadBiz]);
+
+  /** Picking an archived plan also takes over its type, size, composition and text mode. */
+  function choosePlan(p: PlanItem | null) {
+    setRefPlan(p);
+    if (!p) return;
+    setContentType(p.content_type);
+    setAspect(p.aspect);
+    if (p.composition) setComposition(p.composition);
+    if (p.text_mode) setTextMode(p.text_mode);
+    if (p.note && !note.trim()) setNote(p.note);
+  }
 
   function toggle(id: number) {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 8 ? s : [...s, id]));
@@ -98,6 +147,10 @@ export default function GenerateView() {
   async function generate() {
     if (!biz) return;
     setErr("");
+    if (planMode === "archive" && !refPlan) {
+      setErr("Arşivden bir plan seçin ya da “Yeni plan” seçeneğine dönün.");
+      return;
+    }
     setBusy(true);
     try {
       const r = await api<{ id: number; ids?: number[] }>("/api/generate", {
@@ -115,7 +168,9 @@ export default function GenerateView() {
           auto_approve: autoApprove,
           profile_id: profileId,
           composition,
-          series_count: seriesCount,
+          series_count: planMode === "archive" && useAs === "copy" ? 1 : seriesCount,
+          plan_source: planMode === "archive" && refPlan ? useAs : "ai",
+          ref_job_id: planMode === "archive" && refPlan ? refPlan.id : null,
           extra_story: extraStory && aspect !== "9:16",
         },
       });
@@ -225,6 +280,40 @@ export default function GenerateView() {
               </div>
 
               <div className="card stack">
+                <div className="row between">
+                  <h2 style={{ margin: 0 }}>Plan</h2>
+                  <div className="seg">
+                    <button className={planMode === "ai" ? "on" : ""} onClick={() => setPlanMode("ai")}>Yeni plan (yapay zekâ)</button>
+                    <button className={planMode === "archive" ? "on" : ""} onClick={() => setPlanMode("archive")}>Arşivden plan kullan</button>
+                  </div>
+                </div>
+                {planMode === "archive" && (
+                  <>
+                    <PlanPicker businessId={biz.id} selected={refPlan} onSelect={choosePlan} />
+                    {refPlan && (
+                      <div className="card" style={{ padding: 12, background: "#fafbfc" }}>
+                        <div className="small" style={{ marginBottom: 8 }}>
+                          <strong>Seçili plan #{refPlan.id}:</strong> {refPlan.plan.headline}
+                          {refPlan.plan.subtext && <> · {refPlan.plan.subtext}</>}
+                          {refPlan.plan.cta && <> · {refPlan.plan.cta}</>}
+                        </div>
+                        <div className="stack" style={{ gap: 0 }}>
+                          <label className="check">
+                            <input type="radio" name="useAs" checked={useAs === "copy"} onChange={() => setUseAs("copy")} />
+                            Aynen kullan – metin modeline gitmez (ücretsiz); planı onay ekranında düzenleyebilirsin
+                          </label>
+                          <label className="check" style={{ marginTop: 6 }}>
+                            <input type="radio" name="useAs" checked={useAs === "reference"} onChange={() => setUseAs("reference")} />
+                            Örnek al – yapay zekâ bu planın yapısını ve tonunu seçtiğin ürünlere ve nota göre yeniden yazar
+                          </label>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+
+              <div className="card stack">
                 <div>
                   <h2>İçerik türü</h2>
                   <div className="seg">
@@ -256,7 +345,11 @@ export default function GenerateView() {
                   </label>
                   <label className="field">
                     <span>Kaç içerik?</span>
-                    <select value={seriesCount} onChange={(e) => setSeriesCount(Number(e.target.value))}>
+                    <select
+                      value={planMode === "archive" && useAs === "copy" ? 1 : seriesCount}
+                      onChange={(e) => setSeriesCount(Number(e.target.value))}
+                      disabled={planMode === "archive" && useAs === "copy"}
+                    >
                       <option value={1}>Tek içerik</option>
                       {[2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n} içerikli seri (tek metin çağrısı)</option>)}
                     </select>
@@ -339,7 +432,13 @@ export default function GenerateView() {
                   Planı görmeden doğrudan görseli üret
                 </label>
                 <button className="btn primary big" onClick={generate} disabled={busy || !biz}>
-                  {busy ? "Başlatılıyor…" : seriesCount > 1 ? (autoApprove ? `${seriesCount} İçerik Üret` : `${seriesCount} Plan Oluştur`) : autoApprove ? "İçerik Üret" : "Plan Oluştur"}
+                  {busy
+                    ? "Başlatılıyor…"
+                    : planMode === "archive" && refPlan && useAs === "copy"
+                      ? autoApprove
+                        ? "Bu planla Görseli Üret"
+                        : "Planı Aç ve Düzenle"
+                      : seriesCount > 1 ? (autoApprove ? `${seriesCount} İçerik Üret` : `${seriesCount} Plan Oluştur`) : autoApprove ? "İçerik Üret" : "Plan Oluştur"}
                 </button>
                 <div className="row between">
                   <button className="btn small" onClick={saveDefaults}>Bu ayarları işletme varsayılanı yap</button>

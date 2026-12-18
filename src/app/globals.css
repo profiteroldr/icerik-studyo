@@ -192,3 +192,16 @@ input.warn { border-color: #d97706; }
 .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .children { display: flex; gap: 8px; }
 .children img { height: 90px; border-radius: 6px; border: 1px solid var(--line); cursor: pointer; }
+
+/* v5 */
+.plist { max-height: 340px; overflow: auto; margin-top: 10px; display: grid; gap: 6px; }
+.pitem { display: grid; grid-template-columns: 56px 1fr; gap: 10px; align-items: center; font: inherit; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px; cursor: pointer; }
+.pitem:hover { border-color: var(--line-strong); }
+.pitem.on { border-color: var(--accent); background: var(--accent-soft); }
+.pthumb { width: 56px; height: 70px; border-radius: 6px; overflow: hidden; background: #eef0f3; display: grid; place-items: center; font-size: 11px; color: var(--muted); }
+.pthumb img { width: 100%; height: 100%; object-fit: cover; }
+.ptitle { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ptext { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-view { display: grid; grid-template-columns: 130px 1fr; gap: 6px 12px; font-size: 13px; }
+.plan-view dt { color: var(--muted); font-weight: 600; }
+.plan-view dd { margin: 0; white-space: pre-wrap; }

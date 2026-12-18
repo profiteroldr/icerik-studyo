@@ -10,6 +10,12 @@ const PAGE = 48;
 export default function ArchiveView() {
   const [businesses, setBusinesses] = useState<Business[]>([]);
   const [bid, setBid] = useState<string>("");
+  const [q, setQ] = useState("");
+  const [qDebounced, setQDebounced] = useState("");
+  useEffect(() => {
+    const t = setTimeout(() => setQDebounced(q.trim()), 300);
+    return () => clearTimeout(t);
+  }, [q]);
   const [items, setItems] = useState<Job[]>([]);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
@@ -25,6 +31,7 @@ export default function ArchiveView() {
       try {
         const q = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
         if (bid) q.set("business_id", bid);
+        if (qDebounced) q.set("q", qDebounced);
         const r = await api<{ total: number; items: Job[] }>(`/api/jobs?${q}`);
         setTotal(r.total);
         setItems((prev) => (offset ? [...prev, ...r.items] : r.items));
@@ -32,7 +39,7 @@ export default function ArchiveView() {
         setErr((e as Error).message);
       }
     },
-    [bid]
+    [bid, qDebounced]
   );
 
   useEffect(() => {
@@ -77,6 +84,7 @@ export default function ArchiveView() {
             <option key={b.id} value={b.id}>{b.name}</option>
           ))}
         </select>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ara: başlık, açıklama, not…" style={{ maxWidth: 300 }} />
         <span className="muted small">{total} kayıt</span>
       </div>
       {err && <div className="msg err">{err}</div>}

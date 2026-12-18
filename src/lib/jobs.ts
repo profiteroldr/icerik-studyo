@@ -23,6 +23,8 @@ export type NewJob = {
   composition?: string;
   extra_story?: boolean;
   plan?: Plan | null;
+  plan_source?: "ai" | "copy" | "reference";
+  ref_job_id?: number | null;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -37,8 +39,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
         text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name,
-        composition, extra_story, series_id, series_index)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        composition, extra_story, series_id, series_index, plan_source, ref_job_id)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -60,7 +62,9 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
       input.composition ?? "auto",
       input.extra_story ? 1 : 0,
       series?.id ?? null,
-      series?.index ?? null
+      series?.index ?? null,
+      input.plan_source ?? (input.plan ? "copy" : "ai"),
+      input.ref_job_id ?? null
     );
   const id = Number(info.lastInsertRowid);
   if (input.plan) updateJob(id, { plan: input.plan, caption: input.plan.caption, hashtags: input.plan.hashtags });
@@ -70,7 +74,11 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
 export function createJob(input: NewJob): number {
   const id = insertJob(input);
   const job = getJob(id)!;
-  if (job.kind === "full" && input.plan) schedule(id, runImageStage);
+  if (job.kind === "full" && input.plan) {
+    // A copied plan needs no text-model call: approve it directly or wait for review.
+    if (input.auto_approve) schedule(id, runImageStage);
+    else updateJob(id, { status: "awaiting", step: "Plan onay bekliyor" });
+  }
   else if (job.kind === "full") schedule(id, (j, b) => runPlanStage(j, b, true));
   else if (job.kind === "revise_image") schedule(id, runReviseImage);
   else if (job.kind === "caption") schedule(id, runCaption);
@@ -319,6 +327,16 @@ function feedbackBlock(b: Business, contentType: string): string {
   return lines.join("\n");
 }
 
+/** A past plan given as an example (structure/tone), rewritten for the new products and note. */
+function referenceBlock(job: Job): string {
+  if (job.plan_source !== "reference" || !job.ref_job_id) return "";
+  const ref = getJob(job.ref_job_id);
+  if (!ref?.plan) return "";
+  const p = ref.plan;
+  return `ÖRNEK PLAN (yapısını, tonunu ve kurgusunu temel al; bu içeriğin ürünlerine ve notuna göre yeniden yaz, birebir kopyalama):
+${JSON.stringify({ headline: p.headline, subtext: p.subtext, cta: p.cta, image_prompt: p.image_prompt, caption: ref.caption || p.caption })}`;
+}
+
 function addCost(job: Job, extra: number) {
   const cur = getJob(job.id)?.cost ?? 0;
   updateJob(job.id, { cost: cur + extra });
@@ -380,6 +398,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
     `İLETİŞİM: ${contactLine}`,
     refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "REFERANS YOK: Tasarımı tamamen sen kurgula.",
     feedback,
+    referenceBlock(job),
     `KULLANICI NOTU: ${job.note.trim() || "(yok)"}`,
     job.revise_note.trim() ? `PLAN İÇİN EK İSTEK: ${job.revise_note.trim()}` : "",
   ]
@@ -438,6 +457,7 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
           : "METİN: Görsel üstü metinleri görsel modeli yazacak; yerleşimi tarif et.",
       refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "",
       feedbackBlock(b, leader.content_type),
+      referenceBlock(leader),
       `KULLANICI NOTU (kampanya teması): ${leader.note.trim() || "(yok)"}`,
     ]
       .filter(Boolean)

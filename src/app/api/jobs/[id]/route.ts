@@ -14,7 +14,9 @@ export const GET = route<Ctx>(async (_req, { params }) => {
   const series = job.series_id
     ? getDb().prepare("SELECT id, series_index, status FROM jobs WHERE series_id = ? ORDER BY series_index").all(job.series_id)
     : [];
-  return json({ ...job, business_name: getBusiness(job.business_id)?.name ?? "", children, series });
+  const ref = job.ref_job_id ? getDb().prepare("SELECT id, plan FROM jobs WHERE id = ?").get(job.ref_job_id) as { id: number; plan: string | null } | undefined : undefined;
+  const ref_headline = ref?.plan ? (JSON.parse(ref.plan).headline as string) : null;
+  return json({ ...job, business_name: getBusiness(job.business_id)?.name ?? "", children, series, ref_headline });
 });
 
 export const DELETE = route<Ctx>(async (_req, { params }) => {

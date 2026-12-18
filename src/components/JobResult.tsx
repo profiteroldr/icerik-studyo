@@ -151,7 +151,7 @@ export default function JobResult({
   const [captionNote, setCaptionNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [reload, setReload] = useState(0);
-  const [panel, setPanel] = useState<"" | "text" | "revise" | "caption" | "size">("");
+  const [panel, setPanel] = useState<"" | "text" | "revise" | "caption" | "size" | "plan">("");
   const [reasons, setReasons] = useState<string[]>([]);
   const started = useRef(Date.now());
 
@@ -344,6 +344,9 @@ export default function JobResult({
         </div>
       </div>
       <div className="seg">
+        {job.plan && (
+          <button className={panel === "plan" ? "on" : ""} onClick={() => setPanel(panel === "plan" ? "" : "plan")}>Planı göster</button>
+        )}
         {job.text_mode === "system" && (
           <button className={panel === "text" ? "on" : ""} onClick={() => setPanel(panel === "text" ? "" : "text")}>Metni düzenle (ücretsiz)</button>
         )}
@@ -367,6 +370,26 @@ export default function JobResult({
                 <button className="btn" disabled={busy || !revise.trim()} onClick={() => startFollowUp(`/api/jobs/${job.id}/revise`, { note: revise })}>Revize et</button>
               </div>
             </>
+          )}
+          {panel === "plan" && job.plan && (
+            <div className="stack">
+              <dl className="plan-view">
+                <dt>Başlık</dt><dd>{job.plan.headline || "—"}</dd>
+                <dt>Destek metni</dt><dd>{job.plan.subtext || "—"}</dd>
+                <dt>CTA</dt><dd>{job.plan.cta || "—"}</dd>
+                <dt>Kompozisyon</dt><dd>{compositionInfo(job.composition).label}</dd>
+                <dt>Not</dt><dd>{job.note || "—"}</dd>
+                <dt>Tasarım talimatı</dt><dd className="mono">{job.plan.image_prompt}</dd>
+                <dt>Plan kaynağı</dt>
+                <dd>
+                  {job.plan_source === "copy" ? "Arşivden aynen kullanıldı" : job.plan_source === "reference" ? "Arşivdeki bir plan örnek alınarak yazıldı" : "Yapay zekâ yazdı"}
+                  {job.ref_job_id ? ` (#${job.ref_job_id}${job.ref_headline ? ` – ${job.ref_headline}` : ""})` : ""}
+                </dd>
+              </dl>
+              <div className="row">
+                <a className="btn small primary" href={`/?plan=${job.kind === "full" ? job.id : job.parent_id ?? job.id}`}>Bu planla yeni içerik</a>
+              </div>
+            </div>
           )}
           {panel === "size" && (
             <>

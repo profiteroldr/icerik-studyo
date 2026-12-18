@@ -75,6 +75,8 @@ export type Job = {
   series_id: string | null;
   series_index: number | null;
   extra_story: number;
+  plan_source: string;
+  ref_job_id: number | null;
   note: string;
   revise_note: string;
   asset_ids: number[];
