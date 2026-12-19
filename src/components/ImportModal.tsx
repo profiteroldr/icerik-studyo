@@ -15,7 +15,7 @@ export default function ImportModal({ businessId, onClose, onDone }: { businessI
   const [p, setP] = useState<Preview | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [extraImg, setExtraImg] = useState("");
-  const [kind, setKind] = useState<"product" | "model">("product");
+  const kind = "product";
   const [analyze, setAnalyze] = useState(true);
 
   async function read() {
@@ -103,13 +103,6 @@ export default function ImportModal({ businessId, onClose, onDone }: { businessI
               </div>
             </div>
             <div className="row">
-              <label className="field" style={{ maxWidth: 200 }}>
-                <span>Kütüphanede tür</span>
-                <select value={kind} onChange={(e) => setKind(e.target.value as "product" | "model")}>
-                  <option value="product">Ürün</option>
-                  <option value="model">Model</option>
-                </select>
-              </label>
               <label className="check" style={{ alignSelf: "end", paddingBottom: 8 }}>
                 <input type="checkbox" checked={analyze} onChange={(e) => setAnalyze(e.target.checked)} />
                 Görseli yapay zekâ ile de analiz et (~0,05 sent)

@@ -33,7 +33,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
   // First logo becomes the business logo automatically.
   if (kind === "logo" && !b.logo_asset_id && created[0])
     getDb().prepare("UPDATE businesses SET logo_asset_id = ? WHERE id = ?").run(created[0].id, id);
-  const analyze = kind === "product" || kind === "model";
+  const analyze = kind === "product";
   if (analyze) analyzeAssets(created.filter((a) => !!a).map((a) => a!.id));
   return json(created.map((a) => (a ? { ...a, analysis_status: analyze ? "pending" : a.analysis_status } : a)));
 });

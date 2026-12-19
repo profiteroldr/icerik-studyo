@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, storageGet, storageSet } from "./api";
+import { api, fileUrl, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
-import type { Asset, Business, Extras, Job, PlanItem, Profile, Styling } from "./types";
+import type { Asset, Business, Extras, Job, PlanItem, Profile, Styling, TypeData } from "./types";
 import ExtrasFields from "./ExtrasFields";
 import MannequinSection from "./MannequinSection";
 import ImportModal, { ImportResult } from "./ImportModal";
@@ -39,6 +39,9 @@ export default function GenerateView() {
   const [extrasOpen, setExtrasOpen] = useState(false);
   const [mannequinId, setMannequinId] = useState<number | null>(null);
   const [styling, setStyling] = useState<Styling>({});
+  const [typeData, setTypeData] = useState<TypeData>({ examples: [], guides: [] });
+  const [typeRef, setTypeRef] = useState("auto");
+  const [guideNote, setGuideNote] = useState("");
   const extrasCount = [extras.price, extras.discount, extras.ribbon].filter((x) => x && x.trim()).length + (extras.frame ? 1 : 0);
   const [showImport, setShowImport] = useState(false);
   const [refPlan, setRefPlan] = useState<PlanItem | null>(null);
@@ -98,6 +101,9 @@ export default function GenerateView() {
   const loadBiz = useCallback(async (id: number) => {
     const b = await api<FullBusiness>(`/api/businesses/${id}`);
     setBiz(b);
+    setTypeRef("auto");
+    setGuideNote("");
+    api<TypeData>(`/api/businesses/${id}/type-examples`).then(setTypeData).catch(() => setTypeData({ examples: [], guides: [] }));
     setLogoId(b.logo_asset_id);
     const hasLogo = b.assets.some((a) => a.kind === "logo");
     setLogoMode((m) => (hasLogo ? (m === "none" ? "overlay" : m) : "none"));
@@ -148,6 +154,23 @@ export default function GenerateView() {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : s.length >= 8 ? s : [...s, id]));
   }
 
+  /** Switching type applies the business's guide suggestions for that type (text position, layout). */
+  function pickType(id: string) {
+    setContentType(id);
+    setTypeRef("auto");
+    const g = typeData.guides.find((x) => x.content_type === id);
+    const applied: string[] = [];
+    if (g?.text_position && textMode === "system") {
+      setTextPos(g.text_position);
+      applied.push(`yazı konumu: ${TEXT_POSITIONS.find((p) => p.id === g.text_position)?.label.toLowerCase() ?? g.text_position}`);
+    }
+    if (g?.composition) {
+      setComposition(g.composition);
+      applied.push(`düzen: ${COMPOSITIONS.find((c) => c.id === g.composition)?.label ?? g.composition}`);
+    }
+    setGuideNote(applied.length ? `rehber önerisi uygulandı (${applied.join(", ")})` : "");
+  }
+
   const setAssets = useCallback((assets: Asset[]) => setBiz((b) => (b ? { ...b, assets } : b)), []);
 
   function onImported(r: ImportResult) {
@@ -195,6 +218,7 @@ export default function GenerateView() {
           extras,
           mannequin_id: mannequinId,
           styling: mannequinId ? styling : {},
+          type_ref: typeRef,
           ref_job_id: planMode === "archive" && refPlan ? refPlan.id : null,
           extra_story: extraStory && aspect !== "9:16",
         },
@@ -304,8 +328,6 @@ export default function GenerateView() {
                   <button className="btn small" onClick={() => setShowImport(true)}>Ürün linkinden ekle</button>
                 </div>
                 <AssetPicker businessId={biz.id} kind="product" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
-                <h2 style={{ marginTop: 20 }}>Model görselleri</h2>
-                <AssetPicker businessId={biz.id} kind="model" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
                 <div className="muted small" style={{ marginTop: 10 }}>{selected.length} görsel seçili (en fazla 8)</div>
               </div>
 
@@ -356,12 +378,39 @@ export default function GenerateView() {
                   <h2>İçerik türü</h2>
                   <div className="seg">
                     {CONTENT_TYPES.map((c) => (
-                      <button key={c.id} className={contentType === c.id ? "on" : ""} onClick={() => setContentType(c.id)}>{c.label}</button>
+                      <button key={c.id} className={contentType === c.id ? "on" : ""} onClick={() => pickType(c.id)}>
+                        {c.label}
+                        {typeData.examples.some((e) => e.content_type === c.id) && <span className="pill">örnek</span>}
+                      </button>
                     ))}
                   </div>
                   {CONTENT_TYPES.find((c) => c.id === contentType) && (
                     <div className="typenote">{CONTENT_TYPES.find((c) => c.id === contentType)!.desc}</div>
                   )}
+                  {(() => {
+                    const ex = typeData.examples.filter((e) => e.content_type === contentType);
+                    const g = typeData.guides.find((x) => x.content_type === contentType && x.guide.trim());
+                    if (!ex.length && !g) return null;
+                    return (
+                      <div className="typeref">
+                        <div className="small">
+                          <strong>Bu işletmenin örnekleri:</strong> {ex.length} örnek{g ? " · rehber hazır (plana eklenir)" : " · rehber yok – işletme sayfasından “Analiz et”"}
+                          {guideNote && <span className="muted"> · {guideNote}</span>}
+                        </div>
+                        {ex.length > 0 && (
+                          <div className="refchips">
+                            <button type="button" className={typeRef === "auto" ? "on" : ""} onClick={() => setTypeRef("auto")}>Otomatik</button>
+                            {ex.map((e, i) => (
+                              <button type="button" key={e.id} className={typeRef === String(e.id) ? "on" : ""} onClick={() => setTypeRef(String(e.id))} title={`Örnek ${i + 1}`}>
+                                <img src={fileUrl(e.file)} alt="" />
+                              </button>
+                            ))}
+                            <button type="button" className={typeRef === "none" ? "on" : ""} onClick={() => setTypeRef("none")}>Örnek gönderme</button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div>
                   <h2>Boyut</h2>

@@ -60,6 +60,7 @@ export const POST = route(async (req) => {
     extras: cleanExtras(b.extras),
     mannequin_id: b.mannequin_id && getMannequin(Number(b.mannequin_id)) ? Number(b.mannequin_id) : null,
     styling: cleanStyling(b.styling),
+    type_ref: b.type_ref === "none" ? "none" : /^\d+$/.test(String(b.type_ref ?? "")) ? String(b.type_ref) : "auto",
     plan_source: planSource,
     ref_job_id: refJobId,
   };

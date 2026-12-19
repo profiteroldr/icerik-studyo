@@ -10,7 +10,7 @@ import { WEAR_MODES } from "@/lib/content";
  */
 export default function AssetPicker(props: {
   businessId: number;
-  kind: "product" | "model" | "logo" | "style";
+  kind: "product" | "logo" | "style";
   assets: Asset[];
   selected?: number[];
   onToggle?: (id: number) => void;

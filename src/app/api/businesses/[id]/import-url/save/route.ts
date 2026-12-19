@@ -16,7 +16,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
   const name = String(b.name ?? "").trim().slice(0, 200);
   const price = String(b.price ?? "").trim().slice(0, 40);
   const desc = String(b.description ?? "").replace(/\s+/g, " ").trim().slice(0, 500);
-  const kind = b.kind === "model" ? "model" : "product";
+  const kind = "product";
   const urls: string[] = (Array.isArray(b.images) ? b.images : []).map(String).filter((u: string) => /^https?:\/\//.test(u)).slice(0, 8);
   if (!urls.length) throw new HttpError(400, "En az bir görsel seçin.");
   const created = [];

@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "./api";
 import AssetPicker from "./AssetPicker";
+import TypeExamplesCard from "./TypeExamplesCard";
 import ImportModal from "./ImportModal";
 import type { Asset, Business } from "./types";
 import { LOGO_POSITIONS } from "@/lib/content";
@@ -255,6 +256,8 @@ export default function BusinessEditor({ id }: { id: number | null }) {
         </div>
       )}
 
+      {id !== null && <TypeExamplesCard businessId={id} />}
+
       <div className="card stack">
         <h2>Yazı tipi</h2>
         <div className="grid2" style={{ alignItems: "end" }}>
@@ -328,8 +331,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
           <h3>Ürün</h3>
           <div className="muted small">Görsele tıklayarak yapay zekânın kullanacağı tanımı görebilir ve düzeltebilirsin. Tanımı olan görseller metin modeline görsel yerine yazı olarak gider (daha ucuz).</div>
           <AssetPicker businessId={id} kind="product" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} onAssetsChange={setAssets} />
-          <h3 style={{ marginTop: 8 }}>Model</h3>
-          <AssetPicker businessId={id} kind="model" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} onAssetsChange={setAssets} />
+          <div className="muted small">Kişi içeren görseller için <a href="/mankenler">Mankenler</a> bölümünü kullan.</div>
         </div>
       )}
 

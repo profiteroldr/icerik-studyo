@@ -250,3 +250,18 @@ input.warn { border-color: #d97706; }
 .mchip.on { border-color: var(--accent); background: var(--accent-soft); }
 .wearrow { display: grid; grid-template-columns: 44px 1fr; gap: 10px; align-items: center; }
 .wearrow img { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; }
+
+/* v9 */
+.seg .pill, .pill { display: inline-block; margin-left: 6px; font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.seg button.on .pill { background: rgba(255,255,255,.25); color: inherit; }
+.exgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.exitem { border: 1px solid var(--line); border-radius: 8px; padding: 6px; background: #fafbfc; display: flex; flex-direction: column; gap: 6px; }
+.exitem img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 6px; background: #fff; }
+.exadd { border: 1.5px dashed var(--line-strong); border-radius: 8px; display: grid; place-items: center; min-height: 160px; cursor: pointer; color: var(--muted); font-weight: 600; }
+.exadd:hover { border-color: var(--accent); color: var(--accent); }
+.typeref { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fafbfc; display: flex; flex-direction: column; gap: 8px; }
+.refchips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.refchips button { font: inherit; font-size: 13px; border: 1px solid var(--line-strong); background: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; height: 44px; }
+.refchips button img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; display: block; }
+.refchips button:has(img) { padding: 4px; }
+.refchips button.on { border-color: var(--accent); background: var(--accent-soft); outline: 1px solid var(--accent); }

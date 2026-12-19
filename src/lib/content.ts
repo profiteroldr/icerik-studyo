@@ -54,7 +54,6 @@ export type LogoPosition = (typeof LOGO_POSITIONS)[number]["id"];
 
 export const ASSET_KINDS = [
   { id: "product", label: "Ürün" },
-  { id: "model", label: "Model" },
   { id: "logo", label: "Logo" },
   { id: "style", label: "Stil örneği" },
 ] as const;
@@ -317,3 +316,5 @@ export function cleanStyling(v: unknown): Styling {
   }
   return out;
 }
+
+export const TYPE_EXAMPLE_MAX = 6;

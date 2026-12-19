@@ -175,8 +175,17 @@ const GOOGLE_PLAN_SCHEMA = {
 
 const PLAN_ITEM_OA = (OA_PLAN_SCHEMA.json_schema as { schema: Record<string, unknown> }).schema;
 
+const GUIDE_PROPS = ["guide_tr", "guide_en", "text_position", "composition"];
 const OA_SCHEMAS: Record<string, unknown> = {
   plan: OA_PLAN_SCHEMA,
+  guide: {
+    type: "json_schema",
+    json_schema: {
+      name: "type_guide",
+      strict: true,
+      schema: { type: "object", properties: Object.fromEntries(GUIDE_PROPS.map((k) => [k, { type: "string" }])), required: GUIDE_PROPS, additionalProperties: false },
+    },
+  },
   series: {
     type: "json_schema",
     json_schema: {
@@ -202,6 +211,7 @@ const OA_SCHEMAS: Record<string, unknown> = {
 
 const GOOGLE_SCHEMAS: Record<string, unknown> = {
   plan: GOOGLE_PLAN_SCHEMA,
+  guide: { type: "OBJECT", properties: Object.fromEntries(GUIDE_PROPS.map((k) => [k, { type: "STRING" }])), required: GUIDE_PROPS },
   series: { type: "OBJECT", properties: { plans: { type: "ARRAY", items: GOOGLE_PLAN_SCHEMA } }, required: ["plans"] },
   qc: {
     type: "OBJECT",
@@ -210,7 +220,7 @@ const GOOGLE_SCHEMAS: Record<string, unknown> = {
   },
 };
 
-export type SchemaName = "plan" | "series" | "qc";
+export type SchemaName = "plan" | "series" | "qc" | "guide";
 
 const RETRYABLE = new Set([400, 404, 422]);
 

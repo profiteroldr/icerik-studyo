@@ -4,7 +4,7 @@ import { DB_PATH, ensureDirs } from "./paths";
 type G = typeof globalThis & { __iuDb?: Database.Database | null };
 const g = globalThis as G;
 
-const MIGRATIONS: string[] = [
+const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
   `
   CREATE TABLE users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -206,6 +206,50 @@ const MIGRATIONS: string[] = [
   ALTER TABLE jobs ADD COLUMN mannequin_id INTEGER;
   ALTER TABLE jobs ADD COLUMN styling TEXT NOT NULL DEFAULT '{}';
   `,
+  // v9: per-business content-type examples + guides; "model" assets become shared mannequins
+  `
+  CREATE TABLE type_examples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    content_type TEXT NOT NULL,
+    file TEXT NOT NULL,
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX idx_type_examples ON type_examples(business_id, content_type);
+  CREATE TABLE type_guides (
+    business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    content_type TEXT NOT NULL,
+    guide TEXT NOT NULL DEFAULT '',
+    guide_en TEXT NOT NULL DEFAULT '',
+    text_position TEXT NOT NULL DEFAULT '',
+    composition TEXT NOT NULL DEFAULT '',
+    example_count INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (business_id, content_type)
+  );
+  ALTER TABLE jobs ADD COLUMN type_ref TEXT NOT NULL DEFAULT 'auto';
+  `,
+  (db: Database.Database) => {
+    const rows = db
+      .prepare("SELECT a.id, a.file, a.width, a.height, a.description, a.business_id, b.name AS bname FROM assets a JOIN businesses b ON b.id = a.business_id WHERE a.kind = 'model' ORDER BY a.business_id, a.id")
+      .all() as { id: number; file: string; width: number; height: number; description: string; business_id: number; bname: string }[];
+    const counter = new Map<number, number>();
+    const insM = db.prepare("INSERT INTO mannequins (name, description, notes) VALUES (?, ?, ?)");
+    const insI = db.prepare("INSERT INTO mannequin_images (mannequin_id, role, file, width, height) VALUES (?, 'full', ?, ?, ?)");
+    const setJobs = db.prepare(
+      "UPDATE jobs SET mannequin_id = ? WHERE mannequin_id IS NULL AND EXISTS (SELECT 1 FROM json_each(jobs.asset_ids) WHERE value = ?)"
+    );
+    for (const r of rows) {
+      const n = (counter.get(r.business_id) ?? 0) + 1;
+      counter.set(r.business_id, n);
+      const mid = Number(insM.run(`${r.bname} – Model ${n}`, r.description ?? "", "v9 güncellemesinde işletmenin model görselinden taşındı.").lastInsertRowid);
+      insI.run(mid, r.file, r.width, r.height);
+      setJobs.run(mid, r.id);
+    }
+    db.prepare("DELETE FROM assets WHERE kind = 'model'").run();
+  },
 ];
 
 function migrate(db: Database.Database) {
@@ -213,7 +257,9 @@ function migrate(db: Database.Database) {
   for (let i = current; i < MIGRATIONS.length; i++) {
     db.exec("BEGIN");
     try {
-      db.exec(MIGRATIONS[i]);
+      const m = MIGRATIONS[i];
+      if (typeof m === "string") db.exec(m);
+      else m(db);
       db.pragma(`user_version = ${i + 1}`);
       db.exec("COMMIT");
     } catch (e) {

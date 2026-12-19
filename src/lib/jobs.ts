@@ -6,7 +6,7 @@ import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } 
 import { chatText, generateImage, getProvider } from "./providers";
 import { readDataFile, saveOutput, toDataUrl } from "./storage";
 import { composeFinal, contactItems, cornersEn, OverlayText, planCorners } from "./overlay";
-import { Asset, Business, Extras, getAsset, getBusiness, getJob, getMannequin, Job, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
+import { Asset, Business, Extras, getAsset, getBusiness, getJob, getMannequin, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
 
 export type NewJob = {
   business_id: number;
@@ -29,6 +29,7 @@ export type NewJob = {
   extras?: Extras;
   mannequin_id?: number | null;
   styling?: Styling;
+  type_ref?: string;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -43,8 +44,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
         text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name,
-        composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras, mannequin_id, styling)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras, mannequin_id, styling, type_ref)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -71,7 +72,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
       input.ref_job_id ?? null,
       JSON.stringify(input.extras ?? {}),
       input.mannequin_id ?? null,
-      JSON.stringify(input.styling ?? {})
+      JSON.stringify(input.styling ?? {}),
+      input.type_ref ?? "auto"
     );
   const id = Number(info.lastInsertRowid);
   if (input.plan) updateJob(id, { plan: input.plan, caption: input.plan.caption, hashtags: input.plan.hashtags });
@@ -123,6 +125,7 @@ export function regenerateJob(parentId: number): number {
     extras: p.extras,
     mannequin_id: p.mannequin_id,
     styling: p.styling,
+    type_ref: p.type_ref,
     plan: p.plan,
     note: p.note,
     asset_ids: p.asset_ids,
@@ -216,10 +219,15 @@ function staticSystem(b: Business, contentType: string) {
   const prompts = getPrompts();
   const typePrompt = prompts.types[contentType as keyof typeof prompts.types] ?? "";
   const rules = dislikeRules(b);
+  const guide = getTypeGuide(b.id, contentType)?.guide.trim();
   return `${prompts.system}
 
 İÇERİK TÜRÜ: ${contentTypeLabel(contentType)}
-${typePrompt}
+${typePrompt}${
+    guide
+      ? `\n\nBU İŞLETMENİN "${contentTypeLabel(contentType)}" İÇERİKLERİ İÇİN REHBER (işletmenin örnek paylaşımlarından çıkarıldı; genel tür talimatıyla çelişirse bu rehber geçerlidir):\n${guide}\n(Rehberdeki yazı, fiyat ve rozet gibi öğeleri image_prompt'ta görsel modeline çizdirme; metinler ve grafik öğeler yukarıdaki kurallara göre eklenir.)`
+      : ""
+  }
 
 İŞLETME
 ${businessBlock(b)}${b.style_summary.trim() ? `\n\nMARKA STİLİ (tasarımlarda bu çizgiyi koru):\n${b.style_summary.trim()}` : ""}${
@@ -652,9 +660,13 @@ function imagePrompt(
       else if (a.kind === "logo") lines.push(`- Image ${n}: the brand logo. Place it as provided; do not redraw or alter it.`);
       else if (a.kind === "style")
         lines.push(`- Image ${n}: STYLE reference only. Match its mood, lighting, color grading and overall feel; do NOT copy its objects, people or text.`);
+      else if (a.kind === "type_example")
+        lines.push(`- Image ${n}: an EXAMPLE post of this brand for this content type. Follow its layout, composition, framing, lighting and graphic feel; do NOT copy its text, logo, products or people.`);
     });
     lines.push("");
   }
+  const guideEn = getTypeGuide(job.business_id, job.content_type)?.guide_en.trim();
+  if (guideEn) lines.push(`Brand rules for this content type: ${guideEn}`);
   for (const r of dislikeRules(b).en) lines.push(r);
   const ex = job.extras ?? {};
   if (ex.price || ex.discount || ex.ribbon) {
@@ -715,7 +727,8 @@ async function runImageStage(job: Job, b: Business): Promise<"done"> {
   const logo = logoAsset(job, b);
   const refs = [...assets];
   if (logo && job.logo_mode === "ai") refs.push(logo);
-  const style = styleAsset(b);
+  // A type example (more specific) replaces the general style image – one style reference at most.
+  const style = typeExampleAsset(job) ?? styleAsset(b);
   if (style) refs.push(style);
   updateJob(job.id, { step: "Görsel üretiliyor" });
   const mann = jobMannequin(job);
@@ -760,6 +773,17 @@ async function runReviseImage(job: Job, b: Business): Promise<"done"> {
   updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
   await afterImage(getJob(job.id)!, b);
   return "done";
+}
+
+/** Example post of this business for the job's content type, used as layout/style reference. */
+function typeExampleAsset(job: Job): Asset | null {
+  const ref = job.type_ref ?? "auto";
+  if (ref === "none") return null;
+  const list = listTypeExamples(job.business_id, job.content_type);
+  if (!list.length) return null;
+  const chosen = ref === "auto" ? list[job.id % list.length] : list.find((e) => String(e.id) === ref) ?? null;
+  if (!chosen) return null;
+  return { ...(chosen as unknown as Asset), kind: "type_example", description: "", original_name: "" } as Asset;
 }
 
 function styleAsset(b: Business): Asset | null {

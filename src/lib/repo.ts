@@ -88,6 +88,7 @@ export type Job = {
   extras: Extras;
   mannequin_id: number | null;
   styling: import("./content").Styling;
+  type_ref: string;
   note: string;
   revise_note: string;
   asset_ids: number[];
@@ -196,5 +197,32 @@ export function fileInUse(file: string, excludeJobId?: number): boolean {
     .get(file, file, excludeJobId ?? -1);
   if (r) return true;
   if (getDb().prepare("SELECT 1 FROM mannequin_images WHERE file = ? LIMIT 1").get(file)) return true;
+  if (getDb().prepare("SELECT 1 FROM type_examples WHERE file = ? LIMIT 1").get(file)) return true;
   return !!getDb().prepare("SELECT 1 FROM assets WHERE file = ? LIMIT 1").get(file);
+}
+
+export type TypeExample = { id: number; business_id: number; content_type: string; file: string; width: number; height: number; created_at: string };
+export type TypeGuide = {
+  business_id: number;
+  content_type: string;
+  guide: string;
+  guide_en: string;
+  text_position: string;
+  composition: string;
+  example_count: number;
+  updated_at: string;
+};
+
+export function listTypeExamples(businessId: number, contentType?: string): TypeExample[] {
+  return (contentType
+    ? getDb().prepare("SELECT * FROM type_examples WHERE business_id = ? AND content_type = ? ORDER BY id").all(businessId, contentType)
+    : getDb().prepare("SELECT * FROM type_examples WHERE business_id = ? ORDER BY content_type, id").all(businessId)) as TypeExample[];
+}
+
+export function getTypeGuide(businessId: number, contentType: string): TypeGuide | null {
+  return (getDb().prepare("SELECT * FROM type_guides WHERE business_id = ? AND content_type = ?").get(businessId, contentType) as TypeGuide | undefined) ?? null;
+}
+
+export function listTypeGuides(businessId: number): TypeGuide[] {
+  return getDb().prepare("SELECT * FROM type_guides WHERE business_id = ?").all(businessId) as TypeGuide[];
 }

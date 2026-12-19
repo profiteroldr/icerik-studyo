@@ -1,11 +1,19 @@
-# İçerik Üretim v8
+# İçerik Üretim v9
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v8` (önceki fazlar: `icerik-uretim-v1` … `v7`)
+Depo: `icerik-uretim-v9` (önceki fazlar: `icerik-uretim-v1` … `v8`)
 
 ---
+
+## v9'da neler değişti?
+
+- **"Model" görsel türü kaldırıldı.** Kişi içeren görseller için yalnızca **Mankenler** kullanılır. Güncellemede her işletmenin mevcut model görselleri otomatik olarak Mankenler'e taşınır ("İşletme adı – Model 1" gibi); bu görsellerle üretilmiş eski içerikler yeni mankene bağlanır. Linkten içe aktarma artık yalnızca ürün ekler.
+- **İçerik türü örnekleri (işletmeye özel):** İşletme sayfasında *İçerik türü örnekleri* kartı. Her tür (Reklam, Tanıtım, Bilgi, Kampanya/İndirim, Özel Gün) için en fazla 6 örnek paylaşım yüklenir.
+- **Tür rehberi:** *Analiz et* örnekleri bir kez inceler ve o işletme + tür için rehber yazar (düzen, fon/ışık, renk, yazı yeri/uzunluğu/tonu, grafik öğeler) ve yazı konumu ile düzen önerir. Rehber düzenlenebilir; örnekler değişirse yeniden analiz uyarısı çıkar.
+- **Üretimde kullanım:** Rehber plan aşamasına (metin modeli) işletmeye özel tür talimatı olarak eklenir; genel tür şablonuyla çelişirse rehber geçerlidir. Görsel modeline bir örnek düzen referansı olarak gider (Otomatik / belirli örnek / Örnek gönderme) – yazısı, logosu ve ürünleri kopyalanmaz. Tür örneği varsa genel stil görseli yerine o gider (en fazla bir stil referansı). İçerik türü seçilince rehberin yazı konumu ve düzen önerisi otomatik seçilir.
+- Token: örnekler yalnızca analizde bir kez okunur (~0,2 sent); üretimde kısa rehber metni + en fazla 1 görsel.
 
 ## v8'de neler değişti?
 
@@ -186,7 +194,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v8/
+icerik-uretim-v9/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi
