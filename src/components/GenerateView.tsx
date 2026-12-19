@@ -35,6 +35,8 @@ export default function GenerateView() {
   const pendingPlan = useRef<PlanItem | null>(null);
   const [planMode, setPlanMode] = useState<"ai" | "archive">("ai");
   const [extras, setExtras] = useState<Extras>({});
+  const [extrasOpen, setExtrasOpen] = useState(false);
+  const extrasCount = [extras.price, extras.discount, extras.ribbon].filter((x) => x && x.trim()).length + (extras.frame ? 1 : 0);
   const [showImport, setShowImport] = useState(false);
   const [refPlan, setRefPlan] = useState<PlanItem | null>(null);
   const [useAs, setUseAs] = useState<"copy" | "reference">("copy");
@@ -145,7 +147,10 @@ export default function GenerateView() {
 
   function onImported(r: ImportResult) {
     onUploaded(r.assets);
-    if (r.price && !extras.price) setExtras((x) => ({ ...x, price: r.price }));
+    if (r.price && !extras.price) {
+      setExtras((x) => ({ ...x, price: r.price }));
+      setExtrasOpen(true);
+    }
     const line = [r.name && `Ürün: ${r.name}`, r.price && `Fiyat: ${r.price}`].filter(Boolean).join(", ");
     if (line) setNote((n) => (n.trim() ? `${n.trim()}\n${line}` : line));
     setShowImport(false);
@@ -424,9 +429,21 @@ export default function GenerateView() {
                     </select>
                   </label>
                 )}
-                <div>
-                  <h2>Grafik öğeler <span className="muted small" style={{ fontWeight: 400 }}>– sistem basar, ücretsiz</span></h2>
-                  <ExtrasFields value={extras} onChange={setExtras} />
+                <div className={`drawer ${extrasOpen ? "open" : ""}`}>
+                  <button type="button" className="drawer-head" onClick={() => setExtrasOpen(!extrasOpen)} aria-expanded={extrasOpen}>
+                    <span>
+                      <strong>Grafik öğeler</strong> <span className="muted small">– isteğe bağlı · sistem basar, ücretsiz</span>
+                    </span>
+                    <span className="row" style={{ gap: 8 }}>
+                      {extrasCount > 0 && <span className="badge default">{extrasCount} öğe ekli</span>}
+                      <span className="chev">▾</span>
+                    </span>
+                  </button>
+                  {extrasOpen && (
+                    <div className="drawer-body">
+                      <ExtrasFields value={extras} onChange={setExtras} />
+                    </div>
+                  )}
                 </div>
                 <label className="field">
                   <span>Not (isteğe bağlı)</span>

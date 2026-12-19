@@ -227,3 +227,9 @@ input.warn { border-color: #d97706; }
 .bar div { width: 100%; background: var(--accent); border-radius: 3px 3px 0 0; opacity: 0.85; }
 .bar span { font-size: 10px; color: var(--muted); }
 .typenote { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--accent-soft); color: #2b3480; font-size: 12.5px; line-height: 1.5; }
+.drawer { border: 1px solid var(--line); border-radius: 8px; background: #fafbfc; }
+.drawer-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 10px; font: inherit; font-size: 14px; background: none; border: none; padding: 11px 14px; cursor: pointer; text-align: left; color: inherit; }
+.drawer-head:hover { background: #f3f4f6; border-radius: 8px; }
+.drawer .chev { display: inline-block; transition: transform 0.15s; color: var(--muted); }
+.drawer.open .chev { transform: rotate(180deg); }
+.drawer-body { padding: 4px 14px 14px; }
