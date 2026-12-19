@@ -7,6 +7,7 @@ const LINKS = [
   { href: "/", label: "İçerik Üret" },
   { href: "/arsiv", label: "Arşiv" },
   { href: "/isletmeler", label: "İşletmeler" },
+  { href: "/mankenler", label: "Mankenler" },
   { href: "/veriler", label: "Veriler" },
   { href: "/ayarlar", label: "Ayarlar" },
 ];
@@ -21,7 +22,7 @@ export default function Sidebar({ username }: { username: string }) {
     <aside className="sidebar">
       <div className="brand">
         İçerik Üretim
-        <small>v7 · {username}</small>
+        <small>v8 · {username}</small>
       </div>
       <nav className="nav">
         {LINKS.map((l) => (

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import type { Extras, Job, Plan } from "./types";
 import ExtrasFields from "./ExtrasFields";
-import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, aspectInfo, compositionInfo, optLabel, POSES, contentTypeLabel, DISLIKE_REASONS, TEXT_POSITIONS } from "@/lib/content";
 
 function fullCaption(j: { caption: string; hashtags: string[] }) {
   return [j.caption.trim(), j.hashtags.join(" ")].filter(Boolean).join("\n\n");
@@ -430,6 +430,7 @@ export default function JobResult({
           {job.profile_name && <> · Profil: {job.profile_name}</>}
           {job.composition && job.composition !== "auto" && <> · {compositionInfo(job.composition).label}</>}
           {job.series_index && <> · Seri #{job.series_index}</>}
+          {job.mannequin_name && <> · Manken: {job.mannequin_name}{job.styling?.pose ? ` (${optLabel(POSES, job.styling.pose)})` : ""}</>}
           {job.image_model && <> · <span className="mono">{job.image_model}</span></>}
           {job.kind !== "full" && job.parent_id && <> · #{job.parent_id} içeriğinden {KIND_TEXT[job.kind]}</>}
         </div>

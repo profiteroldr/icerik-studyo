@@ -1,4 +1,4 @@
-export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string };
+export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string; wear_mode?: string };
 export type Business = {
   id: number;
   name: string;
@@ -50,6 +50,9 @@ export type Job = {
   ref_job_id: number | null;
   ref_headline?: string | null;
   extras: Extras;
+  mannequin_id: number | null;
+  mannequin_name?: string | null;
+  styling: Styling;
   children?: { id: number; aspect: string; output_file: string }[];
   series?: { id: number; series_index: number; status: string }[];
   note: string;
@@ -76,6 +79,8 @@ export type BusinessDefaults = Partial<{
   profile_id: number | null;
   auto_approve: boolean;
   composition: string;
+  mannequin_id: number;
+  styling: Styling;
 }>;
 
 export type Profile = {
@@ -112,3 +117,7 @@ export type PlanItem = {
 };
 
 export type Extras = { price?: string; discount?: string; ribbon?: string; frame?: boolean };
+
+export type Styling = { pose?: string; framing?: string; expression?: string; gaze?: string; outfit?: string; wear?: Record<string, string> };
+export type MannequinImage = { id: number; mannequin_id: number; role: string; file: string; width: number; height: number };
+export type Mannequin = { id: number; name: string; description: string; notes: string; image_count?: number; cover?: string | null; job_count?: number; images?: MannequinImage[] };

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Asset } from "./types";
+import { WEAR_MODES } from "@/lib/content";
 
 /**
  * Library of one asset kind.
@@ -141,6 +142,20 @@ export default function AssetPicker(props: {
                 placeholder={current.analysis_status === "pending" ? "Analiz ediliyor…" : "Örn: bej keten kumaş, mat doku, ince dokuma"}
               />
             </label>
+            {current.kind === "product" && (
+              <label className="field" style={{ marginTop: 8 }}>
+                <span>Mankende kullanım (varsayılan)</span>
+                <select
+                  value={current.wear_mode ?? "auto"}
+                  onChange={async (e) => {
+                    const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { wear_mode: e.target.value } });
+                    props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
+                  }}
+                >
+                  {WEAR_MODES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+            )}
             <div className="row" style={{ marginTop: 8 }}>
               <button className="btn small primary" onClick={saveDesc}>Kaydet</button>
               <button className="btn small" onClick={reanalyze} disabled={current.analysis_status === "pending"}>Yeniden analiz et</button>

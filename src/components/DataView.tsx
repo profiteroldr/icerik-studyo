@@ -36,6 +36,7 @@ const KIND_LABEL: Record<string, string> = {
   caption: "Açıklama yenileme",
   analysis: "Görsel analizi",
   style: "Stil özeti",
+  mannequin: "Manken analizi",
   eski: "v7 öncesi kayıt",
 };
 

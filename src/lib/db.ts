@@ -184,6 +184,28 @@ const MIGRATIONS: string[] = [
     SELECT NULL, 'analysis', CAST(value AS REAL), 1, COALESCE((SELECT MIN(created_at) FROM jobs), datetime('now'))
     FROM settings WHERE key = 'cost.analysis' AND CAST(value AS REAL) > 0;
   `,
+  // v8: shared mannequins + how products are presented on them
+  `
+  CREATE TABLE mannequins (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE mannequin_images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    mannequin_id INTEGER NOT NULL REFERENCES mannequins(id) ON DELETE CASCADE,
+    role TEXT NOT NULL DEFAULT 'other',
+    file TEXT NOT NULL,
+    width INTEGER NOT NULL DEFAULT 0,
+    height INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE assets ADD COLUMN wear_mode TEXT NOT NULL DEFAULT 'auto';
+  ALTER TABLE jobs ADD COLUMN mannequin_id INTEGER;
+  ALTER TABLE jobs ADD COLUMN styling TEXT NOT NULL DEFAULT '{}';
+  `,
 ];
 
 function migrate(db: Database.Database) {

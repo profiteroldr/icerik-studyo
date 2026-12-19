@@ -1,5 +1,5 @@
 import { HttpError } from "./http";
-import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, isOneOf, LOGO_POSITIONS, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "./content";
+import { ASPECTS, cleanStyling, COMPOSITIONS, CONTENT_TYPES, isOneOf, LOGO_POSITIONS, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "./content";
 import { FONT_SETS } from "./fonts";
 
 const TEXT_FIELDS = ["name", "sector", "description", "phone", "email", "instagram", "website", "address", "tone", "audience", "avoid", "style_summary"] as const;
@@ -37,6 +37,12 @@ export function businessFields(b: Record<string, unknown>) {
     if (Number.isInteger(Number(d.profile_id)) && Number(d.profile_id) > 0) o.profile_id = Number(d.profile_id);
     if (typeof d.auto_approve === "boolean") o.auto_approve = d.auto_approve;
     if (isOneOf(COMPOSITIONS, d.composition)) o.composition = d.composition;
+    if (Number.isInteger(Number(d.mannequin_id)) && Number(d.mannequin_id) > 0) o.mannequin_id = Number(d.mannequin_id);
+    if (d.styling && typeof d.styling === "object") {
+      const st = cleanStyling(d.styling);
+      delete st.wear;
+      if (Object.keys(st).length) o.styling = st;
+    }
     out.defaults = JSON.stringify(o);
   }
   if ("logo_asset_id" in b) out.logo_asset_id = b.logo_asset_id ? Number(b.logo_asset_id) : null;

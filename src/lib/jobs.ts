@@ -1,11 +1,12 @@
 import { getDb } from "./db";
 import crypto from "crypto";
+import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, optEn, optLabel, OUTFITS, POSES, Styling, WEAR_MODES } from "./content";
 import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
 import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
 import { readDataFile, saveOutput, toDataUrl } from "./storage";
 import { composeFinal, contactItems, cornersEn, OverlayText, planCorners } from "./overlay";
-import { Asset, Business, Extras, getAsset, getBusiness, getJob, Job, Plan, updateJob } from "./repo";
+import { Asset, Business, Extras, getAsset, getBusiness, getJob, getMannequin, Job, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
 
 export type NewJob = {
   business_id: number;
@@ -26,6 +27,8 @@ export type NewJob = {
   plan_source?: "ai" | "copy" | "reference";
   ref_job_id?: number | null;
   extras?: Extras;
+  mannequin_id?: number | null;
+  styling?: Styling;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -40,8 +43,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
         text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name,
-        composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras, mannequin_id, styling)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -66,7 +69,9 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
       series?.index ?? null,
       input.plan_source ?? (input.plan ? "copy" : "ai"),
       input.ref_job_id ?? null,
-      JSON.stringify(input.extras ?? {})
+      JSON.stringify(input.extras ?? {}),
+      input.mannequin_id ?? null,
+      JSON.stringify(input.styling ?? {})
     );
   const id = Number(info.lastInsertRowid);
   if (input.plan) updateJob(id, { plan: input.plan, caption: input.plan.caption, hashtags: input.plan.hashtags });
@@ -116,6 +121,8 @@ export function regenerateJob(parentId: number): number {
     composition: p.composition,
     extra_story: !!p.extra_story,
     extras: p.extras,
+    mannequin_id: p.mannequin_id,
+    styling: p.styling,
     plan: p.plan,
     note: p.note,
     asset_ids: p.asset_ids,
@@ -350,6 +357,69 @@ function referenceBlock(job: Job): string {
 ${JSON.stringify({ headline: p.headline, subtext: p.subtext, cta: p.cta, image_prompt: p.image_prompt, caption: ref.caption || p.caption })}`;
 }
 
+// ---------- mannequin helpers ----------
+
+function jobMannequin(job: Job): { name: string; description: string; images: MannequinImage[] } | null {
+  const m = getMannequin(job.mannequin_id);
+  if (!m) return null;
+  return { name: m.name, description: m.description, images: mannequinImages(m.id).slice(0, 4) };
+}
+
+function wearOf(job: Job, a: Asset): string {
+  return job.styling?.wear?.[String(a.id)] ?? a.wear_mode ?? "auto";
+}
+
+/** Turkish lines for the text model (no images – the description is enough there). */
+function mannequinPlanLines(job: Job, assets: Asset[]): string {
+  const m = jobMannequin(job);
+  if (!m) return "";
+  const st = job.styling ?? {};
+  const lines = [`MANKEN: ${m.name}${m.description ? ` – ${m.description}` : ""}. Görsel modeline kimlik referansları ayrıca verilecek; görselde bu kişi yer alacak.`];
+  const opts = [
+    st.pose && `Poz: ${optLabel(POSES, st.pose)}`,
+    st.framing && `Kadraj: ${optLabel(FRAMINGS, st.framing)}`,
+    st.expression && `İfade: ${optLabel(EXPRESSIONS, st.expression)}`,
+    st.gaze && `Bakış: ${optLabel(GAZES, st.gaze)}`,
+  ].filter(Boolean);
+  if (opts.length) lines.push(opts.join(" · ") + " (sabit; image_prompt'ta bunlara uy).");
+  const products = assets.filter((a) => a.kind === "product");
+  if (products.length)
+    lines.push(
+      "Ürünlerin mankende kullanımı: " +
+        products.map((a, i) => `Ürün ${i + 1} → ${optLabel(WEAR_MODES, wearOf(job, a))}`).join("; ") +
+        "."
+    );
+  lines.push(`Diğer kıyafetler: ${optLabel(OUTFITS, st.outfit ?? "styled")}.`);
+  return lines.join("\n");
+}
+
+/** English lines for the image model; mannequin images are attached first (Image 1..n). */
+function mannequinPromptLines(job: Job, assets: Asset[], refs: Asset[], m: NonNullable<ReturnType<typeof jobMannequin>>, offset: number): string[] {
+  const st = job.styling ?? {};
+  const lines: string[] = [];
+  const roleEn = (r: string) => MANNEQUIN_ROLES.find((x) => x.id === r)?.en ?? "reference";
+  lines.push(
+    `PERSON: Images 1-${m.images.length} are identity reference sheets of the same person ("${m.name}"): ${m.images.map((im, i) => `Image ${i + 1} = ${roleEn(im.role)}`).join(", ")}. Some of them contain several panels.`,
+    "Generate ONE single photograph – NOT a collage, grid, contact sheet or multiple panels.",
+    "This exact person must appear: preserve the face, facial features, hairstyle and hair color, eye color, skin tone and body proportions exactly as in the references."
+  );
+  const pose = [optEn(POSES, st.pose), optEn(FRAMINGS, st.framing), optEn(EXPRESSIONS, st.expression), optEn(GAZES, st.gaze)].filter(Boolean);
+  if (pose.length) lines.push(`Pose and framing: ${pose.join("; ")}.`);
+  refs.forEach((a, i) => {
+    if (a.kind === "product") lines.push(`Product in Image ${i + 1 + offset}: ${optEn(WEAR_MODES, wearOf(job, a))}`);
+  });
+  const handsBusy = st.pose === "hands_pockets" || st.pose === "arms_crossed";
+  if (handsBusy && refs.some((a) => a.kind === "product" && ["hold", "bag"].includes(wearOf(job, a))))
+    lines.push("Priority: showing the product overrides the pose – adapt the pose so that one hand clearly holds the product.");
+  lines.push(optEn(OUTFITS, st.outfit ?? "styled"));
+  lines.push("Natural, anatomically correct hands and fingers; realistic fabric drape and fit.");
+  return lines;
+}
+
+async function mannequinDataUrls(m: NonNullable<ReturnType<typeof jobMannequin>>) {
+  return Promise.all(m.images.map((im) => toDataUrl(im.file, 1536)));
+}
+
 function addCost(job: Job, extra: number) {
   const cur = getJob(job.id)?.cost ?? 0;
   updateJob(job.id, { cost: cur + extra });
@@ -411,6 +481,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
     `LOGO: ${logoLine}`,
     `İLETİŞİM: ${contactLine}`,
     refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "REFERANS YOK: Tasarımı tamamen sen kurgula.",
+    mannequinPlanLines(job, assets),
     feedback,
     referenceBlock(job),
     `KULLANICI NOTU: ${job.note.trim() || "(yok)"}`,
@@ -480,6 +551,7 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
           ? "METİN: Görselde metin olmayacak."
           : "METİN: Görsel üstü metinleri görsel modeli yazacak; yerleşimi tarif et.",
       refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "",
+      mannequinPlanLines(leader, assets),
       feedbackBlock(b, leader.content_type),
       referenceBlock(leader),
       `KULLANICI NOTU (kampanya teması): ${leader.note.trim() || "(yok)"}`,
@@ -538,9 +610,19 @@ function overlayTextFor(job: Job, plan: Plan, b: Business): OverlayText | null {
   };
 }
 
-function imagePrompt(plan: Plan, job: Job, b: Business, refs: Asset[], contacts: string[], logo: Asset | null, offset = 0) {
+function imagePrompt(
+  plan: Plan,
+  job: Job,
+  b: Business,
+  refs: Asset[],
+  contacts: string[],
+  logo: Asset | null,
+  offset = 0,
+  mann: NonNullable<ReturnType<typeof jobMannequin>> | null = null
+) {
   const recipe = compositionInfo(job.composition).recipe;
   const lines: string[] = recipe ? [recipe, plan.image_prompt, ""] : [plan.image_prompt, ""];
+  if (mann) lines.push(...mannequinPromptLines(job, refs, refs, mann, offset), "");
   if (job.text_mode === "ai") {
     const texts: string[] = [];
     if (plan.headline) texts.push(`- Headline: "${plan.headline}"`);
@@ -636,7 +718,9 @@ async function runImageStage(job: Job, b: Business): Promise<"done"> {
   const style = styleAsset(b);
   if (style) refs.push(style);
   updateJob(job.id, { step: "Görsel üretiliyor" });
-  const img = await renderImage(job, imagePrompt(plan, job, b, refs, contactItems(b), logo), refs);
+  const mann = jobMannequin(job);
+  const mannRefs = mann ? await mannequinDataUrls(mann) : [];
+  const img = await renderImage(job, imagePrompt(plan, job, b, refs, contactItems(b), logo, mannRefs.length, mann), refs, mannRefs);
   addCost(job, img.cost);
   updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model });
   const files = await finalize(job, b, img.image, plan);
@@ -663,7 +747,14 @@ async function runReviseImage(job: Job, b: Business): Promise<"done"> {
     .filter(Boolean)
     .join("\n");
   const parentRaw = await toDataUrl(parent.raw_file, 1536);
-  const img = await renderImage(job, prompt, refs, [parentRaw]);
+  const mann = jobMannequin(job);
+  const extra = [parentRaw];
+  let finalPrompt = prompt;
+  if (mann && mann.images.length) {
+    extra.push(await toDataUrl(mann.images[0].file, 1024));
+    finalPrompt += `\nImage 2 is an identity reference of the person ("${mann.name}"): keep this exact person (face, hair, body). Output ONE single photograph, not a collage.`;
+  }
+  const img = await renderImage(job, finalPrompt, refs, extra);
   updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model, cost: img.cost });
   const files = await finalize(job, b, img.image, parent.plan);
   updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
@@ -707,8 +798,16 @@ async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issue
   const product = loadAssets(job).find((a) => a.kind === "product");
   const images = [await toDataUrl(job.raw_file, 768)];
   if (product) images.push(await toDataUrl(product.file, 512));
+  const mann = jobMannequin(job);
+  const faceRef = mann?.images.find((im) => im.role === "face") ?? mann?.images[0];
+  if (faceRef) images.push(await toDataUrl(faceRef.file, 768));
   const checks: string[] = [];
   if (product) checks.push("Ürün, Görsel 2'deki referansa göre belirgin şekilde değişmiş mi (şekil, renk, desen, etiket)?");
+  if (faceRef) {
+    const n = images.length;
+    checks.push(`Görseldeki kişi, Görsel ${n}'deki referans kişiyle (${mann!.name}) aynı mı? Yüz, saç veya vücut belirgin şekilde farklıysa bildir.`);
+    checks.push("Görsel birden fazla kareden oluşan bir kolaj mı? (Tek fotoğraf olmalı.)");
+  }
   if (job.text_mode === "ai") {
     const t = [job.plan.headline, job.plan.subtext, job.plan.cta].filter(Boolean).map((x) => `"${x}"`).join(", ");
     checks.push(`Görseldeki yazılar şu metinlerle birebir aynı ve doğru yazılmış mı: ${t}? Fazladan/bozuk harf var mı?`);
@@ -721,7 +820,7 @@ async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issue
     model: ms.textModel,
     system:
       "Sosyal medya görsellerini denetleyen bir kalite kontrol uzmanısın. Yalnızca gerçek ve belirgin sorunları bildir; estetik tercihleri sorun sayma. Yanıt: {\"ok\": boolean, \"issues\": [kısa Türkçe maddeler]}. Sorun yoksa ok=true ve issues boş.",
-    user: `Görsel 1: üretilen görsel.${product ? " Görsel 2: ürünün referans fotoğrafı." : ""}\nKontrol et:\n- ${checks.join("\n- ")}`,
+    user: `Görsel 1: üretilen görsel.${product ? " Görsel 2: ürünün referans fotoğrafı." : ""}${faceRef ? ` Görsel ${images.length}: mankenin kimlik referansı.` : ""}\nKontrol et:\n- ${checks.join("\n- ")}`,
     images,
     schema: "qc",
     tag: { business_id: b.id, job_id: job.id, kind: "qc" },

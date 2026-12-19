@@ -204,3 +204,116 @@ export function cleanExtras(v: unknown): { price?: string; discount?: string; ri
 export function hasExtras(e: { price?: string; discount?: string; ribbon?: string; frame?: boolean } | null | undefined) {
   return !!e && !!(e.price || e.discount || e.ribbon || e.frame);
 }
+
+// ---------- v8: mannequins ----------
+
+export const MANNEQUIN_ROLES = [
+  { id: "full", label: "Tam boy (önden)", en: "full-body front reference" },
+  { id: "turnaround", label: "Çok açılı vücut", en: "multi-angle full-body turnaround sheet" },
+  { id: "face", label: "Yüz açıları", en: "face angles sheet" },
+  { id: "expressions", label: "İfadeler", en: "facial expressions sheet" },
+  { id: "other", label: "Diğer", en: "additional reference" },
+] as const;
+
+type Opt = { id: string; label: string; en: string };
+const AUTO = { id: "auto", label: "Otomatik", en: "" };
+
+export const POSES: readonly Opt[] = [
+  AUTO,
+  { id: "standing", label: "Ayakta, düz duruş", en: "standing upright facing the camera, relaxed natural posture" },
+  { id: "hands_pockets", label: "Eller cepte", en: "standing with both hands casually in the pockets" },
+  { id: "arms_crossed", label: "Kollar kavuşturulmuş", en: "standing with arms crossed, confident stance" },
+  { id: "hand_hip", label: "Bir el belde", en: "standing with one hand on the hip, fashion pose" },
+  { id: "walking", label: "Yürürken", en: "walking naturally mid-stride toward the camera" },
+  { id: "leaning", label: "Duvara yaslanmış", en: "leaning casually with one shoulder against a wall" },
+  { id: "sitting_chair", label: "Sandalyede oturur", en: "sitting on a simple modern chair, upright and relaxed" },
+  { id: "sitting_sofa", label: "Koltukta rahat", en: "sitting comfortably on a sofa, relaxed lounge pose" },
+  { id: "sitting_floor", label: "Yerde oturur", en: "sitting on the floor with knees bent, casual pose" },
+  { id: "over_shoulder", label: "Omuz üstünden bakış", en: "body turned away, looking back over the shoulder" },
+  { id: "back", label: "Arkadan", en: "seen from behind, back to the camera" },
+  { id: "profile", label: "Yandan (profil)", en: "standing in side profile" },
+  { id: "touching", label: "Ürüne dokunurken", en: "gently touching or adjusting the product, showing its detail" },
+];
+
+export const FRAMINGS: readonly Opt[] = [
+  AUTO,
+  { id: "full", label: "Tam boy", en: "full-body shot, head to toe fully in frame" },
+  { id: "knee", label: "Diz üstü", en: "three-quarter shot framed from the knees up" },
+  { id: "waist", label: "Bel üstü", en: "medium shot framed from the waist up" },
+  { id: "portrait", label: "Yakın portre", en: "close-up portrait framed from the chest up" },
+];
+
+export const EXPRESSIONS: readonly Opt[] = [
+  AUTO,
+  { id: "neutral", label: "Nötr", en: "neutral, calm facial expression" },
+  { id: "slight_smile", label: "Hafif gülümseme", en: "subtle, slight closed-mouth smile" },
+  { id: "smile", label: "Gülümseme", en: "warm, natural open smile" },
+  { id: "confident", label: "Ciddi / kendinden emin", en: "serious, confident editorial expression" },
+];
+
+export const GAZES: readonly Opt[] = [
+  AUTO,
+  { id: "camera", label: "Kameraya", en: "looking directly into the camera" },
+  { id: "side", label: "Yana", en: "looking off to the side" },
+  { id: "down", label: "Aşağıya", en: "looking down softly" },
+];
+
+export const OUTFITS: readonly Opt[] = [
+  { id: "styled", label: "Ürüne uygun şık kombin", en: "Style the rest of the outfit tastefully to complement the product, in colors that fit the brand palette." },
+  { id: "neutral", label: "Sade, nötr kombin", en: "Keep the rest of the outfit simple and neutral (plain basics in neutral tones) so the product stands out." },
+  { id: "ref", label: "Referanstaki kıyafet kalsın", en: "Keep the person's other clothing as in the reference images." },
+];
+
+/** How a product appears on the mannequin. */
+export const WEAR_MODES: readonly Opt[] = [
+  { id: "auto", label: "Otomatik (yapay zekâ seçsin)", en: "Present this product on the model in the most natural way for its type." },
+  { id: "top", label: "Üstüne giyer (üst giyim)", en: "The model WEARS this product as the top garment, replacing the original top. Keep its exact color, fabric, pattern, cut and details." },
+  { id: "bottom", label: "Altına giyer (alt giyim)", en: "The model WEARS this product as the bottom garment (trousers/skirt), replacing the original bottoms. Keep its exact color, fabric, pattern and cut." },
+  { id: "full", label: "Tam kıyafet (elbise, takım)", en: "The model WEARS this product as the complete outfit (dress/suit/set). Keep its exact design." },
+  { id: "outer", label: "Dış giyim (ceket, mont)", en: "The model WEARS this product as outerwear over the outfit. Keep its exact design." },
+  { id: "shoes", label: "Ayakkabı", en: "The model WEARS these shoes. Keep their exact design." },
+  { id: "accessory", label: "Aksesuar / takı", en: "The model WEARS this accessory or jewelry, clearly visible. Keep its exact design." },
+  { id: "bag", label: "Çanta (elde / omuzda)", en: "The model carries this bag in the hand or on the shoulder, clearly visible." },
+  { id: "hold", label: "Elinde tutar / gösterir", en: "The model HOLDS this product in their hands and presents it toward the camera; it is not worn." },
+  { id: "drape", label: "Kumaş: omzuna / koluna örtülü", en: "This fabric is elegantly draped over the model's shoulder and arm, showing its texture, weight and fall; it is not tailored into a garment." },
+  { id: "beside", label: "Yanında durur (giyilmez)", en: "The product stands beside the model as a separate object; the model does not wear it." },
+];
+
+export function optEn(list: readonly Opt[], id: string | null | undefined) {
+  return list.find((o) => o.id === id)?.en ?? "";
+}
+export function optLabel(list: readonly Opt[], id: string | null | undefined) {
+  return list.find((o) => o.id === id)?.label ?? "";
+}
+
+export type Styling = {
+  pose?: string;
+  framing?: string;
+  expression?: string;
+  gaze?: string;
+  outfit?: string;
+  wear?: Record<string, string>; // assetId -> wear mode override
+};
+
+export function cleanStyling(v: unknown): Styling {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const pick = (list: readonly Opt[], x: unknown) => (typeof x === "string" && list.some((l) => l.id === x) && x !== "auto" ? x : undefined);
+  const out: Styling = {};
+  const pose = pick(POSES, o.pose);
+  const framing = pick(FRAMINGS, o.framing);
+  const expression = pick(EXPRESSIONS, o.expression);
+  const gaze = pick(GAZES, o.gaze);
+  const outfit = typeof o.outfit === "string" && OUTFITS.some((l) => l.id === o.outfit) ? (o.outfit as string) : undefined;
+  if (pose) out.pose = pose;
+  if (framing) out.framing = framing;
+  if (expression) out.expression = expression;
+  if (gaze) out.gaze = gaze;
+  if (outfit) out.outfit = outfit;
+  if (o.wear && typeof o.wear === "object") {
+    const w: Record<string, string> = {};
+    for (const [k, val] of Object.entries(o.wear as Record<string, unknown>))
+      if (/^\d+$/.test(k) && typeof val === "string" && WEAR_MODES.some((m) => m.id === val)) w[k] = val;
+    if (Object.keys(w).length) out.wear = w;
+  }
+  return out;
+}

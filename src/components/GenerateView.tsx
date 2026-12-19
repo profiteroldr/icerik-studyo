@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
-import type { Asset, Business, Extras, Job, PlanItem, Profile } from "./types";
+import type { Asset, Business, Extras, Job, PlanItem, Profile, Styling } from "./types";
 import ExtrasFields from "./ExtrasFields";
+import MannequinSection from "./MannequinSection";
 import ImportModal, { ImportResult } from "./ImportModal";
 import PlanPicker from "./PlanPicker";
 import NoteBar from "./NoteBar";
@@ -36,6 +37,8 @@ export default function GenerateView() {
   const [planMode, setPlanMode] = useState<"ai" | "archive">("ai");
   const [extras, setExtras] = useState<Extras>({});
   const [extrasOpen, setExtrasOpen] = useState(false);
+  const [mannequinId, setMannequinId] = useState<number | null>(null);
+  const [styling, setStyling] = useState<Styling>({});
   const extrasCount = [extras.price, extras.discount, extras.ribbon].filter((x) => x && x.trim()).length + (extras.frame ? 1 : 0);
   const [showImport, setShowImport] = useState(false);
   const [refPlan, setRefPlan] = useState<PlanItem | null>(null);
@@ -111,6 +114,8 @@ export default function GenerateView() {
     if (typeof d.auto_approve === "boolean") setAutoApprove(d.auto_approve);
     if (d.profile_id) setProfileId(d.profile_id);
     if (d.composition) setComposition(d.composition);
+    setMannequinId(d.mannequin_id ?? null);
+    setStyling(d.styling ?? {});
     setDefMsg("");
     if (pendingPlan.current) {
       choosePlan(pendingPlan.current);
@@ -188,6 +193,8 @@ export default function GenerateView() {
           series_count: planMode === "archive" && useAs === "copy" ? 1 : seriesCount,
           plan_source: planMode === "archive" && refPlan ? useAs : "ai",
           extras,
+          mannequin_id: mannequinId,
+          styling: mannequinId ? styling : {},
           ref_job_id: planMode === "archive" && refPlan ? refPlan.id : null,
           extra_story: extraStory && aspect !== "9:16",
         },
@@ -217,6 +224,8 @@ export default function GenerateView() {
             profile_id: profileId,
             auto_approve: autoApprove,
             composition,
+            mannequin_id: mannequinId,
+            styling: mannequinId ? { ...styling, wear: undefined } : undefined,
           },
         },
       });
@@ -299,6 +308,14 @@ export default function GenerateView() {
                 <AssetPicker businessId={biz.id} kind="model" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
                 <div className="muted small" style={{ marginTop: 10 }}>{selected.length} görsel seçili (en fazla 8)</div>
               </div>
+
+              <MannequinSection
+                mannequinId={mannequinId}
+                setMannequinId={setMannequinId}
+                styling={styling}
+                setStyling={setStyling}
+                selectedProducts={biz.assets.filter((a) => a.kind === "product" && selected.includes(a.id))}
+              />
 
               <div className="card stack">
                 <div className="row between">

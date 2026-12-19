@@ -1,11 +1,22 @@
-# İçerik Üretim v7
+# İçerik Üretim v8
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v7` (önceki fazlar: `icerik-uretim-v1` … `v6`)
+Depo: `icerik-uretim-v8` (önceki fazlar: `icerik-uretim-v1` … `v7`)
 
 ---
+
+## v8'de neler değişti?
+
+- **Mankenler (ortak kütüphane):** Sol menüde *Mankenler*. Her manken tüm işletmelerde kullanılır. Ad, not, en fazla 8 referans görsel (rol: Tam boy, Çok açılı vücut, Yüz açıları, İfadeler, Diğer) ve "Görünüm tanımı" (*Görünümü analiz et* ile otomatik çıkarılır, elle düzenlenebilir).
+- **Üretimde manken seçimi:** İçerik Üret'te manken çipleri; seçilince Poz (ayakta, eller cepte, kollar kavuşturulmuş, el belde, yürürken, yaslanmış, sandalyede/koltukta/yerde oturur, omuz üstünden bakış, arkadan, profil, ürüne dokunurken), Kadraj (tam boy, diz üstü, bel üstü, portre), İfade, Bakış ve Diğer kıyafetler (şık kombin / sade nötr / referanstaki kıyafet) seçilir.
+- **Ürünün mankende kullanımı:** Her ürün görseline varsayılan bir kullanım verilir (kütüphanede ürünü düzenle → *Mankende kullanım*): üst giyim, alt giyim, tam kıyafet, dış giyim, ayakkabı, aksesuar, çanta, elinde tutar, omzuna/koluna atılı (kumaş için), yanında durur. Üretim ekranında içerik bazında değiştirilebilir. Çelişen poz seçilirse (eller cepte + elinde tutar) uyarı çıkar ve ürün önceliklidir.
+- **Görsel istemi:** Manken referansları ilk sırada gönderilir (en fazla 4; yüz → tam boy → çok açılı → ifadeler), "tek fotoğraf, kolaj değil" ve "kimliği koru" talimatlarıyla. Metin modeline görseller değil yalnızca görünüm tanımı gider (token tasarrufu).
+- **Kalite kontrol:** Kişinin referansla aynı olup olmadığı ve görselin kolaj olup olmadığı da denetlenir. Revizyonlarda yüz referansı tekrar verilir.
+- İşletme varsayılanı manken ve poz ayarlarını da kaydeder (ürün kullanımları hariç). Arşivde içeriğin hangi mankenle üretildiği görünür.
+
+**Sınırlar:** Kimlik tutarlılığı görsel modeline bağlıdır; karmaşık pozlarda eller ve yüz kayabilir — kalite kontrol bunu yakalarsa *Yeniden üret* veya revizyon kullan. Gerçek kişilerin görsellerini yalnızca izinleriyle kullan.
 
 ## v7'de neler değişti?
 
@@ -175,7 +186,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v7/
+icerik-uretim-v8/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

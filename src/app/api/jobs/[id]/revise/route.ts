@@ -24,6 +24,8 @@ export const POST = route<Ctx>(async (req, { params }) => {
     auto_approve: true,
     profile_id: parent.profile_id,
     extras: parent.extras,
+    mannequin_id: parent.mannequin_id,
+    styling: parent.styling,
     composition: parent.composition,
     note: parent.note,
     revise_note: n.slice(0, 2000),

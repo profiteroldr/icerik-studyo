@@ -36,6 +36,8 @@ export type BusinessDefaults = Partial<{
   profile_id: number | null;
   auto_approve: boolean;
   composition: string;
+  mannequin_id: number;
+  styling: import("./content").Styling;
 }>;
 
 export type Asset = {
@@ -51,6 +53,7 @@ export type Asset = {
   warning: string;
   source_url: string;
   base_description: string;
+  wear_mode: string;
   created_at: string;
 };
 
@@ -83,6 +86,8 @@ export type Job = {
   plan_source: string;
   ref_job_id: number | null;
   extras: Extras;
+  mannequin_id: number | null;
+  styling: import("./content").Styling;
   note: string;
   revise_note: string;
   asset_ids: number[];
@@ -107,6 +112,7 @@ type RawJob = Omit<Job, "asset_ids" | "plan" | "hashtags" | "feedback_reasons" |
   feedback_reasons: string;
   qc: string | null;
   extras: string;
+  styling: string;
 };
 
 function parseJson<T>(s: string | null, fallback: T): T {
@@ -148,6 +154,7 @@ export function mapJob(r: RawJob): Job {
     feedback_reasons: parseJson<string[]>(r.feedback_reasons, []),
     qc: parseJson<Job["qc"]>(r.qc, null),
     extras: parseJson<Extras>(r.extras, {}),
+    styling: parseJson<import("./content").Styling>(r.styling, {}),
   };
 }
 
@@ -168,11 +175,26 @@ export function updateJob(id: number, fields: Partial<Record<keyof Job, unknown>
     .run(...vals, id);
 }
 
+export type Mannequin = { id: number; name: string; description: string; notes: string; created_at: string };
+export type MannequinImage = { id: number; mannequin_id: number; role: string; file: string; width: number; height: number; created_at: string };
+
+export function getMannequin(id: number | null | undefined): Mannequin | null {
+  if (!id) return null;
+  return (getDb().prepare("SELECT * FROM mannequins WHERE id = ?").get(id) as Mannequin | undefined) ?? null;
+}
+
+const ROLE_ORDER = "CASE role WHEN 'face' THEN 1 WHEN 'full' THEN 2 WHEN 'turnaround' THEN 3 WHEN 'expressions' THEN 4 ELSE 5 END";
+
+export function mannequinImages(id: number): MannequinImage[] {
+  return getDb().prepare(`SELECT * FROM mannequin_images WHERE mannequin_id = ? ORDER BY ${ROLE_ORDER}, id`).all(id) as MannequinImage[];
+}
+
 /** Is this file still referenced by any job or asset (other than the excluded job)? */
 export function fileInUse(file: string, excludeJobId?: number): boolean {
   const r = getDb()
     .prepare("SELECT 1 FROM jobs WHERE (output_file = ? OR raw_file = ?) AND id != ? LIMIT 1")
     .get(file, file, excludeJobId ?? -1);
   if (r) return true;
+  if (getDb().prepare("SELECT 1 FROM mannequin_images WHERE file = ? LIMIT 1").get(file)) return true;
   return !!getDb().prepare("SELECT 1 FROM assets WHERE file = ? LIMIT 1").get(file);
 }

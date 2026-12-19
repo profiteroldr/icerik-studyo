@@ -1,6 +1,6 @@
 import { HttpError, json, route } from "@/lib/http";
-import { ASPECTS, cleanExtras, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
-import { getAsset, getBusiness, getJob } from "@/lib/repo";
+import { ASPECTS, cleanExtras, cleanStyling, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { getAsset, getBusiness, getJob, getMannequin } from "@/lib/repo";
 import { createJob, createSeries } from "@/lib/jobs";
 import { getModelSettings, getProfileRow } from "@/lib/settings";
 
@@ -58,6 +58,8 @@ export const POST = route(async (req) => {
     asset_ids: assetIds,
     plan: copiedPlan,
     extras: cleanExtras(b.extras),
+    mannequin_id: b.mannequin_id && getMannequin(Number(b.mannequin_id)) ? Number(b.mannequin_id) : null,
+    styling: cleanStyling(b.styling),
     plan_source: planSource,
     ref_job_id: refJobId,
   };
