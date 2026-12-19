@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { HttpError, intParam, json, route } from "@/lib/http";
-import { getAsset, getBusiness } from "@/lib/repo";
+import { fillProductType, getAsset, getBusiness } from "@/lib/repo";
 import { downloadImage } from "@/lib/productImport";
 import { saveUpload } from "@/lib/storage";
 import { analyzeAssets } from "@/lib/jobs";
@@ -32,6 +32,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
           "INSERT INTO assets (business_id, kind, file, original_name, width, height, warning, description, analysis_status, source_url, base_description) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         )
         .run(id, kind, saved.file, name.slice(0, 200) || "içe aktarılan", saved.width, saved.height, saved.warning, description, description ? "done" : "", String(b.url ?? "").slice(0, 500), description);
+      fillProductType(Number(info.lastInsertRowid));
       created.push(getAsset(Number(info.lastInsertRowid))!);
     } catch (e) {
       errors.push(`${u.slice(0, 80)}: ${(e as Error).message}`);

@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db";
 import { HttpError, intParam, json, route } from "@/lib/http";
 import { ASSET_KINDS, isOneOf } from "@/lib/content";
-import { getAsset, getBusiness } from "@/lib/repo";
+import { fillProductType, getAsset, getBusiness } from "@/lib/repo";
 import { saveUpload } from "@/lib/storage";
 import { analyzeAssets } from "@/lib/jobs";
 import { getGenSettings } from "@/lib/settings";
@@ -28,6 +28,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
     const info = getDb()
       .prepare("INSERT INTO assets (business_id, kind, file, original_name, width, height, warning) VALUES (?, ?, ?, ?, ?, ?, ?)")
       .run(id, kind, saved.file, file.name.slice(0, 200), saved.width, saved.height, saved.warning);
+    fillProductType(Number(info.lastInsertRowid));
     created.push(getAsset(Number(info.lastInsertRowid)));
   }
   // First logo becomes the business logo automatically.

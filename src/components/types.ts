@@ -1,4 +1,4 @@
-export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string; wear_mode?: string };
+export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string; wear_mode?: string; product_type?: string };
 export type Business = {
   id: number;
   name: string;

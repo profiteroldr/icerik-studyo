@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Asset } from "./types";
-import { WEAR_MODES } from "@/lib/content";
+import { PRODUCT_TYPES, usesFor } from "@/lib/content";
 
 /**
  * Library of one asset kind.
@@ -143,18 +143,35 @@ export default function AssetPicker(props: {
               />
             </label>
             {current.kind === "product" && (
-              <label className="field" style={{ marginTop: 8 }}>
-                <span>Mankende kullanım (varsayılan)</span>
-                <select
-                  value={current.wear_mode ?? "auto"}
-                  onChange={async (e) => {
-                    const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { wear_mode: e.target.value } });
-                    props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
-                  }}
-                >
-                  {WEAR_MODES.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
-                </select>
-              </label>
+              <div className="grid2" style={{ marginTop: 8 }}>
+                <label className="field">
+                  <span>Ürün tipi</span>
+                  <select
+                    value={current.product_type ?? ""}
+                    onChange={async (e) => {
+                      const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { product_type: e.target.value } });
+                      props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
+                    }}
+                  >
+                    <option value="">Belirtilmemiş</option>
+                    {PRODUCT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Mankende kullanım (varsayılan)</span>
+                  <select
+                    value={current.wear_mode ?? "auto"}
+                    disabled={!current.product_type}
+                    onChange={async (e) => {
+                      const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { wear_mode: e.target.value } });
+                      props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
+                    }}
+                  >
+                    <option value="auto">Otomatik (yapay zekâ seçsin)</option>
+                    {usesFor(current.product_type).map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                  </select>
+                </label>
+              </div>
             )}
             <div className="row" style={{ marginTop: 8 }}>
               <button className="btn small primary" onClick={saveDesc}>Kaydet</button>

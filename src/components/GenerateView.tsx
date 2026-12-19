@@ -337,6 +337,7 @@ export default function GenerateView() {
                 styling={styling}
                 setStyling={setStyling}
                 selectedProducts={biz.assets.filter((a) => a.kind === "product" && selected.includes(a.id))}
+                onAssetChange={(a) => setAssets(biz.assets.map((x) => (x.id === a.id ? a : x)))}
               />
 
               <div className="card stack">

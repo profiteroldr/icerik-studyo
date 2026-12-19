@@ -1,11 +1,20 @@
-# İçerik Üretim v9
+# İçerik Üretim v10
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v9` (önceki fazlar: `icerik-uretim-v1` … `v8`)
+Depo: `icerik-uretim-v10` (önceki fazlar: `icerik-uretim-v1` … `v9`)
 
 ---
+
+## v10'da neler değişti?
+
+- **Ürün tipi + tipe göre kullanım:** Her ürüne bir tip verilir (Kumaş, Hazır giyim, Ayakkabı, Çanta, Aksesuar/takı, Diğer). Tip, analiz/ad/içe aktarma bilgisinden otomatik tahmin edilir (ek maliyet yok) ve değiştirilebilir; seçim ürüne kaydedilir.
+- Kullanım listesi tipe göre değişir. Kumaş: gömlek, bluz, elbise, ceket, pantolon, etek, takım, şal/eşarp olarak dikilmiş · omzuna/koluna atılı · elinde top/kupon · yanında top. Hazır giyim: giyer / elinde / askıda. Ayakkabı: giyer / elinde / yanında. Çanta: omzunda / elinde / çapraz / yanında. Aksesuar: takar / elinde gösterir. Diğer: elinde / kullanırken / yanında. Her ürünün varsayılan kullanımı kütüphanede, içerik bazında değişikliği üretim ekranında yapılır.
+- **"Diğer kıyafetler" → "Kombinin geri kalanı":** Ürünle ilişkisi otomatik kurulur – ürün elbise/takımsa yalnızca ayakkabı ve aksesuar, ürün giyilmiyorsa mankenin tüm kıyafeti için geçerli olur; ekranda açıklaması çıkar.
+- **Tek blok:** İçerik Üret'te "Manken ve kombin" kartı. Ürün tipi manken seçilmeden de plana gider; kullanım manken seçilince uygulanır.
+- **Çakışma uyarıları:** aynı yere iki ürün, elbise/takım + ayrıca üst/alt, ikiden fazla elde tutulan ürün, poz–elde tutma çelişkisi.
+- v9 kullanım seçimleri otomatik çevrilir (ör. "Omzuna/koluna atılı" → Kumaş + Omzuna atılı).
 
 ## v9'da neler değişti?
 
@@ -194,7 +203,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v9/
+icerik-uretim-v10/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

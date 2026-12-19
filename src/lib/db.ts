@@ -1,4 +1,5 @@
 import Database from "better-sqlite3";
+import { guessProductType, LEGACY_WEAR } from "./content";
 import { DB_PATH, ensureDirs } from "./paths";
 
 type G = typeof globalThis & { __iuDb?: Database.Database | null };
@@ -249,6 +250,22 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
       setJobs.run(mid, r.id);
     }
     db.prepare("DELETE FROM assets WHERE kind = 'model'").run();
+  },
+  // v10: product type + type-specific use
+  (db: Database.Database) => {
+    db.exec("ALTER TABLE assets ADD COLUMN product_type TEXT NOT NULL DEFAULT ''");
+    const rows = db.prepare("SELECT id, wear_mode, description, original_name FROM assets WHERE kind = 'product'").all() as {
+      id: number;
+      wear_mode: string;
+      description: string;
+      original_name: string;
+    }[];
+    const upd = db.prepare("UPDATE assets SET product_type = ?, wear_mode = ? WHERE id = ?");
+    for (const r of rows) {
+      const legacy = LEGACY_WEAR[r.wear_mode];
+      if (legacy) upd.run(legacy[0], legacy[1], r.id);
+      else upd.run(guessProductType(`${r.description} ${r.original_name}`), "auto", r.id);
+    }
   },
 ];
 

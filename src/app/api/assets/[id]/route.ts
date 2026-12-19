@@ -1,7 +1,7 @@
 import { getDb } from "@/lib/db";
 import { HttpError, intParam, json, route } from "@/lib/http";
-import { fileInUse, getAsset } from "@/lib/repo";
-import { WEAR_MODES } from "@/lib/content";
+import { fileInUse, fillProductType, getAsset } from "@/lib/repo";
+import { PRODUCT_TYPES, usesFor } from "@/lib/content";
 import { deleteDataFile } from "@/lib/storage";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -21,13 +21,23 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
   const a = getAsset(id);
   if (!a) throw new HttpError(404, "Görsel bulunamadı.");
   const b = await req.json();
+  if ("product_type" in b) {
+    const t = String(b.product_type ?? "");
+    if (t && !PRODUCT_TYPES.some((x) => x.id === t)) throw new HttpError(400, "Geçersiz ürün tipi.");
+    // Keep the use only if it belongs to the new type; otherwise take the type's first use.
+    const keep = usesFor(t).some((u) => u.id === a.wear_mode);
+    getDb().prepare("UPDATE assets SET product_type = ?, wear_mode = ? WHERE id = ?").run(t, keep ? a.wear_mode : "auto", id);
+  }
   if ("wear_mode" in b) {
-    if (!WEAR_MODES.some((m) => m.id === b.wear_mode)) throw new HttpError(400, "Geçersiz kullanım şekli.");
-    getDb().prepare("UPDATE assets SET wear_mode = ? WHERE id = ?").run(b.wear_mode, id);
+    const cur = getAsset(id)!;
+    const w = String(b.wear_mode ?? "");
+    if (w !== "auto" && !usesFor(cur.product_type).some((u) => u.id === w)) throw new HttpError(400, "Bu ürün tipi için geçersiz kullanım şekli.");
+    getDb().prepare("UPDATE assets SET wear_mode = ? WHERE id = ?").run(w, id);
   }
   if ("description" in b) {
     const desc = String(b.description ?? "").replace(/\s+/g, " ").trim().slice(0, 600);
     getDb().prepare("UPDATE assets SET description = ?, analysis_status = ? WHERE id = ?").run(desc, desc ? "done" : "", id);
+    fillProductType(id);
   }
   return json(getAsset(id));
 });

@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { guessProductType } from "./content";
 
 export type Business = {
   id: number;
@@ -54,6 +55,7 @@ export type Asset = {
   source_url: string;
   base_description: string;
   wear_mode: string;
+  product_type: string;
   created_at: string;
 };
 
@@ -225,4 +227,12 @@ export function getTypeGuide(businessId: number, contentType: string): TypeGuide
 
 export function listTypeGuides(businessId: number): TypeGuide[] {
   return getDb().prepare("SELECT * FROM type_guides WHERE business_id = ?").all(businessId) as TypeGuide[];
+}
+
+/** Guess the product type from description/name once, if not set yet (no AI call). */
+export function fillProductType(assetId: number) {
+  const a = getAsset(assetId);
+  if (!a || a.kind !== "product" || a.product_type) return;
+  const t = guessProductType(`${a.description} ${a.original_name}`);
+  if (t) getDb().prepare("UPDATE assets SET product_type = ?, wear_mode = ? WHERE id = ?").run(t, "auto", assetId);
 }

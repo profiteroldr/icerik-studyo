@@ -1,12 +1,12 @@
 import { getDb } from "./db";
 import crypto from "crypto";
-import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, optEn, optLabel, OUTFITS, POSES, Styling, WEAR_MODES } from "./content";
+import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, normalizeUse, optEn, optLabel, OUTFITS, POSES, productTypeLabel, Styling, useInfo } from "./content";
 import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
 import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
 import { readDataFile, saveOutput, toDataUrl } from "./storage";
 import { composeFinal, contactItems, cornersEn, OverlayText, planCorners } from "./overlay";
-import { Asset, Business, Extras, getAsset, getBusiness, getJob, getMannequin, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
+import { Asset, Business, Extras, getAsset, getBusiness, getJob, fillProductType, getMannequin, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
 
 export type NewJob = {
   business_id: number;
@@ -374,13 +374,36 @@ function jobMannequin(job: Job): { name: string; description: string; images: Ma
 }
 
 function wearOf(job: Job, a: Asset): string {
-  return job.styling?.wear?.[String(a.id)] ?? a.wear_mode ?? "auto";
+  return normalizeUse(job.styling?.wear?.[String(a.id)] ?? a.wear_mode);
+}
+
+const TYPE_EN: Record<string, string> = { fabric: "fabric", apparel: "garment", shoes: "pair of shoes", bag: "bag", accessory: "accessory", other: "product" };
+
+function useLabel(a: Asset, use: string) {
+  const u = useInfo(use);
+  return u.id === "auto" ? "yapay zekâ seçsin" : u.label;
+}
+function useEn(a: Asset, use: string) {
+  const u = useInfo(use);
+  if (u.id !== "auto") return u.en;
+  return `Present this ${TYPE_EN[a.product_type] ?? "product"} with the model in the most natural way for its type.`;
+}
+
+/** How the rest of the outfit relates to the products (EN). */
+function outfitEn(job: Job, products: Asset[]): string {
+  const base = optEn(OUTFITS, job.styling?.outfit ?? "styled");
+  const slots = products.map((a) => useInfo(wearOf(job, a)).slot).filter(Boolean);
+  if (slots.includes("full")) return `Rest of the look (shoes and accessories only – the product is the complete outfit): ${base}`;
+  if (!slots.some((x) => ["top", "bottom", "outer", "garment"].includes(x!))) return `The model's whole outfit (the product is not the main garment): ${base}`;
+  return `Rest of the outfit (everything except the product): ${base}`;
 }
 
 /** Turkish lines for the text model (no images – the description is enough there). */
 function mannequinPlanLines(job: Job, assets: Asset[]): string {
+  const products = assets.filter((a) => a.kind === "product");
   const m = jobMannequin(job);
-  if (!m) return "";
+  const typed = products.map((a, i) => (a.product_type ? `Ürün ${i + 1}: ${productTypeLabel(a.product_type)}` : "")).filter(Boolean);
+  if (!m) return typed.length ? `ÜRÜN TİPLERİ: ${typed.join("; ")}.` : "";
   const st = job.styling ?? {};
   const lines = [`MANKEN: ${m.name}${m.description ? ` – ${m.description}` : ""}. Görsel modeline kimlik referansları ayrıca verilecek; görselde bu kişi yer alacak.`];
   const opts = [
@@ -390,14 +413,15 @@ function mannequinPlanLines(job: Job, assets: Asset[]): string {
     st.gaze && `Bakış: ${optLabel(GAZES, st.gaze)}`,
   ].filter(Boolean);
   if (opts.length) lines.push(opts.join(" · ") + " (sabit; image_prompt'ta bunlara uy).");
-  const products = assets.filter((a) => a.kind === "product");
   if (products.length)
     lines.push(
-      "Ürünlerin mankende kullanımı: " +
-        products.map((a, i) => `Ürün ${i + 1} → ${optLabel(WEAR_MODES, wearOf(job, a))}`).join("; ") +
-        "."
+      "Ürün ve kombin: " +
+        products
+          .map((a, i) => `Ürün ${i + 1}${a.product_type ? ` (${productTypeLabel(a.product_type)})` : ""} → ${useLabel(a, wearOf(job, a))}`)
+          .join("; ") +
+        `. Kombinin geri kalanı: ${optLabel(OUTFITS, st.outfit ?? "styled")}.`
     );
-  lines.push(`Diğer kıyafetler: ${optLabel(OUTFITS, st.outfit ?? "styled")}.`);
+  else lines.push(`Kıyafet: ${optLabel(OUTFITS, st.outfit ?? "styled")}.`);
   return lines.join("\n");
 }
 
@@ -414,12 +438,12 @@ function mannequinPromptLines(job: Job, assets: Asset[], refs: Asset[], m: NonNu
   const pose = [optEn(POSES, st.pose), optEn(FRAMINGS, st.framing), optEn(EXPRESSIONS, st.expression), optEn(GAZES, st.gaze)].filter(Boolean);
   if (pose.length) lines.push(`Pose and framing: ${pose.join("; ")}.`);
   refs.forEach((a, i) => {
-    if (a.kind === "product") lines.push(`Product in Image ${i + 1 + offset}: ${optEn(WEAR_MODES, wearOf(job, a))}`);
+    if (a.kind === "product") lines.push(`Product in Image ${i + 1 + offset}: ${useEn(a, wearOf(job, a))}`);
   });
   const handsBusy = st.pose === "hands_pockets" || st.pose === "arms_crossed";
-  if (handsBusy && refs.some((a) => a.kind === "product" && ["hold", "bag"].includes(wearOf(job, a))))
+  if (handsBusy && refs.some((a) => a.kind === "product" && useInfo(wearOf(job, a)).hand))
     lines.push("Priority: showing the product overrides the pose – adapt the pose so that one hand clearly holds the product.");
-  lines.push(optEn(OUTFITS, st.outfit ?? "styled"));
+  lines.push(outfitEn(job, refs.filter((a) => a.kind === "product")));
   lines.push("Natural, anatomically correct hands and fingers; realistic fabric drape and fit.");
   return lines;
 }
@@ -655,7 +679,8 @@ function imagePrompt(
     lines.push("Reference images (in attached order):");
     refs.forEach((a, i) => {
       const n = i + 1 + offset;
-      if (a.kind === "product") lines.push(`- Image ${n}: the product. Keep it exactly identical (shape, color, pattern, label, proportions).`);
+      if (a.kind === "product")
+        lines.push(`- Image ${n}: the product${a.product_type ? ` (a ${TYPE_EN[a.product_type] ?? "product"})` : ""}${a.product_type === "fabric" ? ". Reproduce its color, pattern, weave and texture exactly" : ". Keep it exactly identical (shape, color, pattern, label, proportions)"}.`);
       else if (a.kind === "model") lines.push(`- Image ${n}: the model. Preserve the person's face and identity exactly.`);
       else if (a.kind === "logo") lines.push(`- Image ${n}: the brand logo. Place it as provided; do not redraw or alter it.`);
       else if (a.kind === "style")
@@ -1042,6 +1067,7 @@ export function analyzeAssets(ids: number[]) {
         // Imported products keep their name/price in front of the AI description.
         const desc = [a.base_description.trim(), ai].filter(Boolean).join(" – ").slice(0, 600);
         getDb().prepare("UPDATE assets SET description = ?, analysis_status = ? WHERE id = ?").run(desc, desc ? "done" : "failed", id);
+        fillProductType(id);
         setSetting("cost.analysis", String(Number(getSetting("cost.analysis") ?? 0) + cost));
       } catch (e) {
         console.error("analyze", id, e);

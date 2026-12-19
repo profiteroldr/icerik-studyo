@@ -257,26 +257,152 @@ export const GAZES: readonly Opt[] = [
   { id: "down", label: "Aşağıya", en: "looking down softly" },
 ];
 
+/** Rest of the outfit (everything that is not the product). */
 export const OUTFITS: readonly Opt[] = [
-  { id: "styled", label: "Ürüne uygun şık kombin", en: "Style the rest of the outfit tastefully to complement the product, in colors that fit the brand palette." },
-  { id: "neutral", label: "Sade, nötr kombin", en: "Keep the rest of the outfit simple and neutral (plain basics in neutral tones) so the product stands out." },
-  { id: "ref", label: "Referanstaki kıyafet kalsın", en: "Keep the person's other clothing as in the reference images." },
+  { id: "styled", label: "Ürüne uyumlu şık", en: "Style the rest of the outfit tastefully to complement the product, in colors that fit the brand palette." },
+  { id: "neutral", label: "Ürünü öne çıkaran sade nötr", en: "Keep the rest of the outfit simple and neutral (plain basics in neutral tones) so the product stands out." },
+  { id: "ref", label: "Mankenin referanstaki kıyafeti", en: "Keep the person's other clothing as in the reference images." },
 ];
 
-/** How a product appears on the mannequin. */
-export const WEAR_MODES: readonly Opt[] = [
-  { id: "auto", label: "Otomatik (yapay zekâ seçsin)", en: "Present this product on the model in the most natural way for its type." },
-  { id: "top", label: "Üstüne giyer (üst giyim)", en: "The model WEARS this product as the top garment, replacing the original top. Keep its exact color, fabric, pattern, cut and details." },
-  { id: "bottom", label: "Altına giyer (alt giyim)", en: "The model WEARS this product as the bottom garment (trousers/skirt), replacing the original bottoms. Keep its exact color, fabric, pattern and cut." },
-  { id: "full", label: "Tam kıyafet (elbise, takım)", en: "The model WEARS this product as the complete outfit (dress/suit/set). Keep its exact design." },
-  { id: "outer", label: "Dış giyim (ceket, mont)", en: "The model WEARS this product as outerwear over the outfit. Keep its exact design." },
-  { id: "shoes", label: "Ayakkabı", en: "The model WEARS these shoes. Keep their exact design." },
-  { id: "accessory", label: "Aksesuar / takı", en: "The model WEARS this accessory or jewelry, clearly visible. Keep its exact design." },
-  { id: "bag", label: "Çanta (elde / omuzda)", en: "The model carries this bag in the hand or on the shoulder, clearly visible." },
-  { id: "hold", label: "Elinde tutar / gösterir", en: "The model HOLDS this product in their hands and presents it toward the camera; it is not worn." },
-  { id: "drape", label: "Kumaş: omzuna / koluna örtülü", en: "This fabric is elegantly draped over the model's shoulder and arm, showing its texture, weight and fall; it is not tailored into a garment." },
-  { id: "beside", label: "Yanında durur (giyilmez)", en: "The product stands beside the model as a separate object; the model does not wear it." },
+/** A product use: slot = body area it occupies (for conflict checks), hand = needs a hand. */
+export type Use = Opt & { slot?: "top" | "bottom" | "full" | "outer" | "garment" | "neck" | "feet" | "bag" | "acc"; hand?: boolean };
+
+const KEEP = "Keep its exact color, pattern, texture and details.";
+const fabric = (id: string, tr: string, en: string, slot: Use["slot"]): Use => ({
+  id: `fabric_${id}`,
+  label: `${tr} olarak dikilmiş`,
+  en: `This FABRIC is tailored into a modern, well-fitted ${en} that the model wears. Preserve the fabric's exact color, pattern, weave and texture; only the cut is new.`,
+  slot,
+});
+
+export const PRODUCT_TYPES: readonly { id: string; label: string; uses: readonly Use[] }[] = [
+  {
+    id: "fabric",
+    label: "Kumaş",
+    uses: [
+      fabric("shirt", "Gömlek", "shirt", "top"),
+      fabric("blouse", "Bluz", "blouse", "top"),
+      fabric("dress", "Elbise", "dress", "full"),
+      fabric("jacket", "Ceket", "jacket", "outer"),
+      fabric("trousers", "Pantolon", "pair of trousers", "bottom"),
+      fabric("skirt", "Etek", "skirt", "bottom"),
+      fabric("suit", "Takım", "two-piece suit (jacket and trousers or skirt)", "full"),
+      fabric("scarf", "Şal / eşarp", "scarf or shawl", "neck"),
+      { id: "fabric_drape", label: "Omzuna / koluna atılı", en: "This fabric (uncut, as a length of cloth) is elegantly draped over the model's shoulder and arm, showing its texture, weight and fall; it is not a garment.", slot: "neck" },
+      { id: "fabric_hold", label: "Elinde top / kupon olarak", en: "The model holds this fabric as a folded bolt or cut piece in the hands, presenting its texture toward the camera.", hand: true },
+      { id: "fabric_beside", label: "Yanında top olarak durur", en: "Rolls/bolts of this fabric stand or lie beside the model as separate objects." },
+    ],
+  },
+  {
+    id: "apparel",
+    label: "Hazır giyim",
+    uses: [
+      { id: "apparel_wear", label: "Giyer", en: `The model WEARS this garment in the natural way for its type, replacing the corresponding clothing. ${KEEP}`, slot: "garment" },
+      { id: "apparel_hold", label: "Elinde tutar", en: `The model holds this garment in the hands and presents it; it is not worn. ${KEEP}`, hand: true },
+      { id: "apparel_hanger", label: "Yanında askıda", en: `This garment hangs on a hanger or rack beside the model; it is not worn. ${KEEP}` },
+    ],
+  },
+  {
+    id: "shoes",
+    label: "Ayakkabı",
+    uses: [
+      { id: "shoes_wear", label: "Giyer", en: `The model WEARS these shoes, clearly visible. ${KEEP}`, slot: "feet" },
+      { id: "shoes_hold", label: "Elinde tutar", en: `The model holds these shoes in the hand, presenting them. ${KEEP}`, hand: true },
+      { id: "shoes_beside", label: "Yanında durur", en: `These shoes stand beside the model as a separate object. ${KEEP}` },
+    ],
+  },
+  {
+    id: "bag",
+    label: "Çanta",
+    uses: [
+      { id: "bag_shoulder", label: "Omzunda", en: `The model carries this bag on the shoulder, clearly visible. ${KEEP}`, slot: "bag" },
+      { id: "bag_hand", label: "Elinde", en: `The model carries this bag in the hand, clearly visible. ${KEEP}`, slot: "bag", hand: true },
+      { id: "bag_cross", label: "Çapraz askılı", en: `The model wears this bag cross-body, clearly visible. ${KEEP}`, slot: "bag" },
+      { id: "bag_beside", label: "Yanında", en: `This bag sits beside the model as a separate object. ${KEEP}` },
+    ],
+  },
+  {
+    id: "accessory",
+    label: "Aksesuar / takı",
+    uses: [
+      { id: "acc_wear", label: "Takar", en: `The model wears this accessory or jewelry, clearly visible. ${KEEP}`, slot: "acc" },
+      { id: "acc_hold", label: "Elinde gösterir", en: `The model holds this accessory in the hand and shows it toward the camera. ${KEEP}`, hand: true },
+    ],
+  },
+  {
+    id: "other",
+    label: "Diğer ürün",
+    uses: [
+      { id: "other_hold", label: "Elinde tutar", en: "The model HOLDS this product in their hands and presents it toward the camera.", hand: true },
+      { id: "other_use", label: "Kullanırken", en: "The model is naturally USING this product in the scene.", hand: true },
+      { id: "other_beside", label: "Yanında durur", en: "The product stands beside the model as a separate object." },
+    ],
+  },
 ];
+
+/** Flat list of all uses (+ auto) – used for validation and labels. */
+export const WEAR_MODES: readonly Use[] = [
+  { id: "auto", label: "Otomatik (yapay zekâ seçsin)", en: "Present this product with the model in the most natural way for its type." },
+  ...PRODUCT_TYPES.flatMap((t) => t.uses),
+];
+
+/** v8 wear modes → v10 (type, use). */
+export const LEGACY_WEAR: Record<string, [string, string]> = {
+  top: ["apparel", "apparel_wear"],
+  bottom: ["apparel", "apparel_wear"],
+  full: ["apparel", "apparel_wear"],
+  outer: ["apparel", "apparel_wear"],
+  shoes: ["shoes", "shoes_wear"],
+  accessory: ["accessory", "acc_wear"],
+  bag: ["bag", "bag_shoulder"],
+  hold: ["other", "other_hold"],
+  drape: ["fabric", "fabric_drape"],
+  beside: ["other", "other_beside"],
+};
+
+export function normalizeUse(id: string | null | undefined): string {
+  if (!id) return "auto";
+  if (LEGACY_WEAR[id]) return LEGACY_WEAR[id][1];
+  return WEAR_MODES.some((m) => m.id === id) ? id : "auto";
+}
+export function useInfo(id: string | null | undefined): Use {
+  const n = normalizeUse(id);
+  return WEAR_MODES.find((m) => m.id === n)!;
+}
+export function usesFor(type: string | null | undefined): readonly Use[] {
+  return PRODUCT_TYPES.find((t) => t.id === type)?.uses ?? [];
+}
+export function typeOfUse(id: string): string {
+  return PRODUCT_TYPES.find((t) => t.uses.some((u) => u.id === id))?.id ?? "";
+}
+export function productTypeLabel(id: string | null | undefined) {
+  return PRODUCT_TYPES.find((t) => t.id === id)?.label ?? "";
+}
+/** Cheap keyword guess from a description (no AI call). */
+export function guessProductType(text: string): string {
+  const t = text.toLocaleLowerCase("tr");
+  if (/kumaş|keten|pamuklu|kadife|şifon|krep|saten|dokuma|poplin|gabardin|kot kumaş|metre|top kumaş|tül/.test(t)) return "fabric";
+  if (/ayakkabı|bot|sneaker|terlik|sandalet|topuklu|çizme/.test(t)) return "shoes";
+  if (/çanta|cüzdan|sırt çantası/.test(t)) return "bag";
+  if (/kolye|küpe|yüzük|bileklik|saat|gözlük|şapka|kemer|takı|broş/.test(t)) return "accessory";
+  if (/gömlek|elbise|ceket|pantolon|etek|tişört|t-shirt|kazak|hırka|mont|kaban|bluz|sweat|takım|yelek|tunik/.test(t)) return "apparel";
+  return "";
+}
+
+/** Conflicts among chosen uses (+ pose); Turkish messages. */
+export function useConflicts(uses: string[], pose?: string): string[] {
+  const out: string[] = [];
+  const infos = uses.map(useInfo);
+  const slots = infos.map((u) => u.slot).filter(Boolean) as string[];
+  const dup = [...new Set(slots.filter((s, i) => slots.indexOf(s) !== i && ["top", "bottom", "full", "outer", "feet"].includes(s)))];
+  const slotTr: Record<string, string> = { top: "üst giyim", bottom: "alt giyim", full: "tam kıyafet", outer: "dış giyim", feet: "ayakkabı" };
+  for (const d of dup) out.push(`İki ürün aynı yerde kullanılıyor (${slotTr[d]}).`);
+  if (slots.includes("full") && (slots.includes("top") || slots.includes("bottom"))) out.push("Elbise/takım ile ayrıca üst veya alt giyim seçildi.");
+  if (infos.filter((u) => u.hand).length > 2) out.push("İkiden fazla ürün elde tutuluyor.");
+  if ((pose === "hands_pockets" || pose === "arms_crossed") && infos.some((u) => u.hand))
+    out.push("Seçilen poz, ürünü elde tutmakla çelişiyor; sistem ürünü göstermeye öncelik verip pozu uyarlayacak.");
+  return out;
+}
 
 export function optEn(list: readonly Opt[], id: string | null | undefined) {
   return list.find((o) => o.id === id)?.en ?? "";
@@ -311,7 +437,7 @@ export function cleanStyling(v: unknown): Styling {
   if (o.wear && typeof o.wear === "object") {
     const w: Record<string, string> = {};
     for (const [k, val] of Object.entries(o.wear as Record<string, unknown>))
-      if (/^\d+$/.test(k) && typeof val === "string" && WEAR_MODES.some((m) => m.id === val)) w[k] = val;
+      if (/^\d+$/.test(k) && typeof val === "string" && WEAR_MODES.some((m) => m.id === val) && val !== "auto") w[k] = val;
     if (Object.keys(w).length) out.wear = w;
   }
   return out;

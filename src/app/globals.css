@@ -265,3 +265,9 @@ input.warn { border-color: #d97706; }
 .refchips button img { width: 34px; height: 34px; object-fit: cover; border-radius: 4px; display: block; }
 .refchips button:has(img) { padding: 4px; }
 .refchips button.on { border-color: var(--accent); background: var(--accent-soft); outline: 1px solid var(--accent); }
+
+/* v10 */
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+@media (max-width: 900px) { .grid4 { grid-template-columns: repeat(2, 1fr); } }
+.userow { display: grid; grid-template-columns: 52px 1fr 1.4fr; gap: 12px; align-items: end; }
+.userow img { width: 52px; height: 52px; border-radius: 6px; object-fit: cover; }
