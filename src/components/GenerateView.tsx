@@ -344,40 +344,6 @@ export default function GenerateView() {
               />
 
               <div className="card stack">
-                <div className="row between">
-                  <h2 style={{ margin: 0 }}>Plan</h2>
-                  <div className="seg">
-                    <button className={planMode === "ai" ? "on" : ""} onClick={() => setPlanMode("ai")}>Yeni plan (yapay zekâ)</button>
-                    <button className={planMode === "archive" ? "on" : ""} onClick={() => setPlanMode("archive")}>Arşivden plan kullan</button>
-                  </div>
-                </div>
-                {planMode === "archive" && (
-                  <>
-                    <PlanPicker businessId={biz.id} selected={refPlan} onSelect={choosePlan} />
-                    {refPlan && (
-                      <div className="card" style={{ padding: 12, background: "#fafbfc" }}>
-                        <div className="small" style={{ marginBottom: 8 }}>
-                          <strong>Seçili plan #{refPlan.id}:</strong> {refPlan.plan.headline}
-                          {refPlan.plan.subtext && <> · {refPlan.plan.subtext}</>}
-                          {refPlan.plan.cta && <> · {refPlan.plan.cta}</>}
-                        </div>
-                        <div className="stack" style={{ gap: 0 }}>
-                          <label className="check">
-                            <input type="radio" name="useAs" checked={useAs === "copy"} onChange={() => setUseAs("copy")} />
-                            Aynen kullan – metin modeline gitmez (ücretsiz); planı onay ekranında düzenleyebilirsin
-                          </label>
-                          <label className="check" style={{ marginTop: 6 }}>
-                            <input type="radio" name="useAs" checked={useAs === "reference"} onChange={() => setUseAs("reference")} />
-                            Örnek al – yapay zekâ bu planın yapısını ve tonunu seçtiğin ürünlere ve nota göre yeniden yazar
-                          </label>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-
-              <div className="card stack">
                 <div>
                   <h2>İçerik türü</h2>
                   <div className="seg">
@@ -529,6 +495,40 @@ export default function GenerateView() {
                   />
                 </label>
                 <NoteBar businessId={biz.id} note={note} setNote={setNote} />
+              </div>
+
+              <div className="card stack">
+                <div className="row between">
+                  <h2 style={{ margin: 0 }}>Plan</h2>
+                  <div className="seg">
+                    <button className={planMode === "ai" ? "on" : ""} onClick={() => setPlanMode("ai")}>Yeni plan (yapay zekâ)</button>
+                    <button className={planMode === "archive" ? "on" : ""} onClick={() => setPlanMode("archive")}>Arşivden plan kullan</button>
+                  </div>
+                </div>
+                {planMode === "archive" && (
+                  <>
+                    <PlanPicker businessId={biz.id} selected={refPlan} onSelect={choosePlan} />
+                    {refPlan && (
+                      <div className="card" style={{ padding: 12, background: "#fafbfc" }}>
+                        <div className="small" style={{ marginBottom: 8 }}>
+                          <strong>Seçili plan #{refPlan.id}:</strong> {refPlan.plan.headline}
+                          {refPlan.plan.subtext && <> · {refPlan.plan.subtext}</>}
+                          {refPlan.plan.cta && <> · {refPlan.plan.cta}</>}
+                        </div>
+                        <div className="stack" style={{ gap: 0 }}>
+                          <label className="check">
+                            <input type="radio" name="useAs" checked={useAs === "copy"} onChange={() => setUseAs("copy")} />
+                            Aynen kullan – metin modeline gitmez (ücretsiz); planı onay ekranında düzenleyebilirsin
+                          </label>
+                          <label className="check" style={{ marginTop: 6 }}>
+                            <input type="radio" name="useAs" checked={useAs === "reference"} onChange={() => setUseAs("reference")} />
+                            Örnek al – yapay zekâ bu planın yapısını ve tonunu seçtiğin ürünlere ve nota göre yeniden yazar
+                          </label>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
                 {err && <div className="msg err">{err}</div>}
                 <label className="check">
                   <input
