@@ -91,9 +91,10 @@ export default function MannequinSection({
   const conflicts = mannequinId ? useConflicts(uses, styling.pose, slotOverride) : [];
 
   return (
+    <>
     <div className="card stack">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>Manken ve kombin</h2>
+        <h2 style={{ margin: 0 }}>Manken</h2>
         <Link className="btn small" href="/mankenler">Mankenleri yönet</Link>
       </div>
       {list.length === 0 ? (
@@ -120,8 +121,11 @@ export default function MannequinSection({
         </div>
       )}
 
+    </div>
+
+    <div className="card stack">
       <div>
-        <h3>Ürün ve kombin</h3>
+        <h2 style={{ margin: "0 0 12px" }}>Ürün ve kombin</h2>
         {selectedProducts.length === 0 ? (
           <div className="muted small">Ürün görseli seçilmedi.</div>
         ) : (
@@ -190,5 +194,6 @@ export default function MannequinSection({
         {selectedProducts.some((a) => !a.product_type) && <div className="muted small" style={{ marginTop: 6 }}>Ürün tipi seçilince kullanım seçenekleri o tipe göre listelenir; seçim ürüne kaydedilir.</div>}
       </div>
     </div>
+    </>
   );
 }
