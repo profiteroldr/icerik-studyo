@@ -34,12 +34,13 @@ h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; color: var(--muted); te
 }
 .brand { color: #fff; font-weight: 700; font-size: 15px; padding: 4px 10px 22px; letter-spacing: -0.01em; }
 .brand small { display: block; color: #7d828d; font-weight: 500; font-size: 11px; }
-.nav a { display: block; color: #c9ccd3; padding: 9px 10px; border-radius: 8px; margin-bottom: 2px; }
-.nav a:hover { background: #1d2028; color: #fff; }
-.nav a.active { background: #262a35; color: #fff; }
-.sidebar .bottom { margin-top: auto; }
-.sidebar .bottom button { width: 100%; text-align: left; background: none; color: #9aa0ab; border: none; padding: 9px 10px; cursor: pointer; font: inherit; border-radius: 8px; }
-.sidebar .bottom button:hover { background: #1d2028; color: #fff; }
+.nav { display: flex; flex-direction: column; gap: 6px; }
+.nav a { display: block; color: #c9ccd3; padding: 9px 12px; border-radius: 8px; border: 1px solid #2a2e38; background: #16191f; }
+.nav a:hover { background: #1d2028; border-color: #3a3f4b; color: #fff; }
+.nav a.active { background: #262a35; border-color: #5b6475; color: #fff; box-shadow: inset 3px 0 0 #8b93ff; }
+.sidebar .bottom { margin-top: auto; padding-top: 14px; border-top: 1px solid #2a2e38; display: flex; flex-direction: column; gap: 6px; }
+.sidebar .bottom .logout { width: 100%; text-align: left; background: none; color: #9aa0ab; border: 1px solid transparent; padding: 9px 12px; cursor: pointer; font: inherit; border-radius: 8px; }
+.sidebar .bottom .logout:hover { background: #1d2028; color: #fff; }
 .main { flex: 1; min-width: 0; padding: 28px 32px 60px; }
 
 /* panels */
@@ -57,7 +58,7 @@ h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; color: var(--muted); te
   .shell { flex-direction: column; }
   .sidebar { width: 100%; height: auto; position: static; flex-direction: row; align-items: center; padding: 10px; }
   .brand { padding: 0 10px; } .brand small { display: none; }
-  .nav { display: flex; } .sidebar .bottom { margin: 0 0 0 auto; }
+  .nav { display: flex; flex-direction: row; } .sidebar .bottom { margin: 0 0 0 auto; padding-top: 0; border-top: none; flex-direction: row; }
   .main { padding: 18px 14px; } .grid2, .grid3 { grid-template-columns: 1fr; }
 }
 
