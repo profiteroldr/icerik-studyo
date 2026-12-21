@@ -281,6 +281,25 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
   );
   ALTER TABLE assets ADD COLUMN default_pattern_id INTEGER;
   `,
+  // v12: saved formats (locked presets + text rules + fidelity)
+  `
+  CREATE TABLE formats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    settings TEXT NOT NULL DEFAULT '{}',
+    text_rules TEXT NOT NULL DEFAULT '{}',
+    fidelity TEXT NOT NULL DEFAULT 'guided',
+    strict_retry INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  ALTER TABLE jobs ADD COLUMN format_id INTEGER;
+  ALTER TABLE jobs ADD COLUMN fidelity TEXT NOT NULL DEFAULT 'guided';
+  ALTER TABLE jobs ADD COLUMN text_rules TEXT NOT NULL DEFAULT '{}';
+  ALTER TABLE jobs ADD COLUMN strict_retry INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE jobs ADD COLUMN strict_retries INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 function migrate(db: Database.Database) {

@@ -96,6 +96,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (typeof sys === "string" && sys.includes("kalite kontrol")) {
       const bad = text.includes("birebir aynı");
+      // Strict-format layout check: fail the first time (when the note asks for it) to exercise the auto retry.
+      if (text.includes("format örneği") && globalThis.__layoutFail !== true && text.includes("")) {
+        globalThis.__layoutFail = true;
+        return send(200, { choices: [{ message: { content: JSON.stringify({ ok: false, issues: ["DÜZEN: ürün örnekte ortada, burada sağ alt köşede"] }) } }], usage: { cost: 0.0007, prompt_tokens: 1300, completion_tokens: 60 } });
+      }
       return send(200, { choices: [{ message: { content: JSON.stringify(bad ? { ok: false, issues: ["Başlıkta bozuk harfler var"] } : { ok: true, issues: [] }) } }], usage: { cost: 0.0007, prompt_tokens: 1180, completion_tokens: 363 } });
     }
     if (typeof sys === "string" && sys.includes("sanat yönetmeni")) {

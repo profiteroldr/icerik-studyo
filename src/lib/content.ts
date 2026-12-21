@@ -480,3 +480,63 @@ export function cleanStyling(v: unknown): Styling {
 }
 
 export const TYPE_EXAMPLE_MAX = 6;
+
+// ---------- v12: formats ----------
+
+export const FIDELITY = [
+  { id: "free", label: "Serbest", desc: "Yalnızca içerik türü talimatı uygulanır; tür rehberi ve örnek görsel kullanılmaz. En yaratıcı, en az tutarlı." },
+  { id: "guided", label: "Rehberli", desc: "İşletmenin tür rehberi plana eklenir, örneklerden biri görsel modeline yol gösterir (varsayılan)." },
+  { id: "strict", label: "Sıkı", desc: "Seçili örnek görsel her zaman gider; düzen, kadraj, ışık ve renk “birebir uy” talimatıyla istenir. Kalite kontrol düzeni denetler, uymazsa bir kez otomatik yeniden üretir." },
+] as const;
+
+export type TextRules = {
+  headline_template?: string; // e.g. "{urun} – %{indirim} İndirim"
+  headline_max_words?: number;
+  headline_upper?: boolean;
+  subtext_max_words?: number;
+  cta_options?: string[];
+  caption_structure?: string;
+  fixed_hashtags?: string[];
+};
+
+export function cleanTextRules(v: unknown): TextRules {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  const r: TextRules = {};
+  const str = (x: unknown, n: number) => (typeof x === "string" ? x.replace(/\s+/g, " ").trim().slice(0, n) : "");
+  const num = (x: unknown, lo: number, hi: number) => {
+    const n = Math.round(Number(x));
+    return Number.isFinite(n) && n >= lo && n <= hi ? n : undefined;
+  };
+  const list = (x: unknown, n: number, len: number, sep: RegExp = /[\n,]/) =>
+    (Array.isArray(x) ? x.flatMap((i) => (typeof i === "string" ? i.split(sep) : [])) : typeof x === "string" ? x.split(sep) : [])
+      .map((i) => str(i, len))
+      .filter(Boolean)
+      .slice(0, n);
+  const t = str(o.headline_template, 120);
+  if (t) r.headline_template = t;
+  const hw = num(o.headline_max_words, 1, 12);
+  if (hw) r.headline_max_words = hw;
+  if (o.headline_upper === true) r.headline_upper = true;
+  const sw = num(o.subtext_max_words, 1, 30);
+  if (sw) r.subtext_max_words = sw;
+  const cta = list(o.cta_options, 8, 40);
+  if (cta.length) r.cta_options = cta;
+  const cs = typeof o.caption_structure === "string" ? o.caption_structure.trim().slice(0, 600) : "";
+  if (cs) r.caption_structure = cs;
+  const tags = list(o.fixed_hashtags, 4, 40, /[\s,]+/)
+    .map((h) => "#" + h.replace(/^#+/, "").replace(/\s+/g, ""))
+    .filter((h) => h.length > 1);
+  if (tags.length) r.fixed_hashtags = tags;
+  return r;
+}
+
+export function hasTextRules(r: TextRules | null | undefined) {
+  return !!r && Object.keys(r).length > 0;
+}
+
+/** Placeholders the system fills itself (no AI): {indirim}, {fiyat}. Others ({urun}, …) are filled by the AI. */
+export const TEMPLATE_FIELDS = [
+  { key: "urun", label: "ürün adı (yapay zekâ yazar)" },
+  { key: "indirim", label: "indirim (Grafik öğelerdeki indirim)" },
+  { key: "fiyat", label: "fiyat (Grafik öğelerdeki fiyat)" },
+] as const;

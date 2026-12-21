@@ -1,7 +1,7 @@
 # İçerik Üretim: Geliştirici / Yapay Zekâ Devir Rehberi
 
 > Bu dosya, projeyi devralacak bir geliştiricinin ya da yapay zekâ asistanının sistemi baştan sona anlayıp güvenle geliştirebilmesi için yazıldı.
-> Güncel sürüm: **v11** (depo adı `icerik-uretim-v11`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
+> Güncel sürüm: **v12** (depo adı `icerik-uretim-v12`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
 
 ---
 
@@ -18,7 +18,7 @@ Bir dijital pazarlama uzmanının (tek kullanıcı) müşteri işletmeleri için
   - Her stil türünden en fazla bir referans görsel gönderilir.
   - Yazı, logo, rozet gibi öğeleri sistem basar, yapay zekâya çizdirilmez.
 - **Yayın:** GitHub, ardından Coolify (Docker) ile `icerik.girisimcell.com.tr` adresinde. API anahtarları **arayüzden** girilir (Coolify ortam değişkeni değil).
-- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v11`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v11 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
+- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v12`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v12 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
 
 ---
 
@@ -88,7 +88,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 
 ---
 
-## 4. Veri modeli (SQLite, `user_version = 12`)
+## 4. Veri modeli (SQLite, `user_version = 13`)
 
 | Tablo | Sütunlar (özet) | Not |
 |---|---|---|
@@ -99,12 +99,13 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 | `model_profiles` | id, name, text_provider_id, text_model, image_provider_id, image_model, is_default | Üretimde profil seçilir |
 | `businesses` | name, sector, description, phone, email, instagram, website, address, colors(JSON), tone, audience, avoid, logo_asset_id, logo_position, font, defaults(JSON), style_summary | `defaults`: içerik formundaki varsayılanlar (manken ve poz dahil) |
 | `assets` | business_id, kind(`product`/`logo`/`style`), file, original_name, width, height, description, base_description, analysis_status, warning, source_url, **product_type**, **wear_mode**, **default_pattern_id** | `model` türü v9'da kaldırıldı (mankenlere taşındı) |
-| `jobs` | business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids(JSON), plan(JSON), caption, hashtags(JSON), output_file, raw_file, error, cost, text_model, image_model, text_mode, text_position, rating, auto_approve, profile_id/name, composition, feedback_reasons, qc(JSON), series_id/index, extra_story, plan_source, ref_job_id, extras(JSON), mannequin_id, styling(JSON), type_ref | Her içerik bir iştir. Türev işler `parent_id` taşır |
+| `jobs` | business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids(JSON), plan(JSON), caption, hashtags(JSON), output_file, raw_file, error, cost, text_model, image_model, text_mode, text_position, rating, auto_approve, profile_id/name, composition, feedback_reasons, qc(JSON), series_id/index, extra_story, plan_source, ref_job_id, extras(JSON), mannequin_id, styling(JSON), type_ref, format_id, fidelity, text_rules(JSON), strict_retry, strict_retries | Her içerik bir iştir. Türev işler `parent_id` taşır |
 | `notes` | business_id, title, body | Kayıtlı notlar |
 | `usage_log` | business_id, job_id, kind, provider, model, tokens_in, tokens_out, cost, legacy | Veriler sayfası buradan hesaplanır |
 | `mannequins` / `mannequin_images` | name, description, notes / role(`full`,`turnaround`,`face`,`expressions`,`other`), file | **Ortak** (işletmeden bağımsız), en fazla 8 görsel |
 | `type_examples` / `type_guides` | business_id, content_type, file / guide(TR), guide_en, text_position, composition, example_count | İşletme × içerik türü örnekleri ve bunlardan çıkarılan rehber |
 | `patterns` | name, category, description, file | **Ortak** kıyafet kalıpları (kesim şablonu) |
+| `formats` | business_id, name, settings(JSON: kilitli form ayarları + example_id), text_rules(JSON), fidelity(`free`/`guided`/`strict`), strict_retry | İşletmeye özel formatlar (v12) |
 
 **Dosyalar:** `DATA_DIR/uploads/*` ve `DATA_DIR/outputs/*`. Veritabanında göreli yol tutulur (`uploads/…`). Bir dosyayı silmeden önce **her zaman** `fileInUse(file)` kontrol edilir, çünkü aynı dosyayı birden çok tablo paylaşabilir (asset, manken, kalıp, örnek, iş çıktısı). Dosyalar istemciye `/api/files/<yol>` üzerinden sunulur; yalnızca `uploads/` ve `outputs/` altı açıktır.
 
@@ -163,10 +164,11 @@ createJob / createSeries
 | Üretim | `POST /api/generate`, `GET /api/jobs` (sayfalı), `GET/DELETE /api/jobs/:id`, `approve`, `replan`, `regenerate`, `revise`, `caption`, `retext`, `resize`, `rate`, `POST /api/jobs/bulk-delete`, `GET /api/plans`, `GET /api/export` (ZIP+CSV) |
 | Manken | `GET/POST /api/mannequins`, `GET/PUT/DELETE /api/mannequins/:id`, `POST …/images`, `POST …/analyze`, `PATCH/DELETE /api/mannequin-images/:id` |
 | Kalıp | `GET/POST /api/patterns`, `PUT/DELETE /api/patterns/:id`, `POST …/analyze` |
+| Format | `GET/POST /api/businesses/:id/formats` (POST aynı adla = ayarları güncelle), `GET/PUT/DELETE /api/formats/:id` (PUT: name, fidelity, strict_retry, example_id, text_rules, settings) |
 | Ayar | `providers` (+`/models`, `/test`), `profiles`, `settings`, `notes`, `backup` (+`/restore`), `usage`, `stats` |
 | Diğer | `GET /api/files/[...path]`, `GET /api/fonts/:file`, `GET /api/health` |
 
-`POST /api/generate` gövdesi (önemli alanlar): `business_id, content_type, aspect, asset_ids[], note, logo_mode, contact_mode, text_mode(system|ai|none), text_position, composition, series_count, extra_story, extras{price,discount,ribbon…}, auto_approve, profile_id, plan_source, ref_job_id, mannequin_id, styling{pose,framing,expression,gaze,outfit,wear{assetId:use},patterns{assetId:patternId}}, type_ref(auto|none|<id>)`.
+`POST /api/generate` gövdesi (önemli alanlar): `business_id, content_type, aspect, asset_ids[], note, logo_mode, contact_mode, text_mode(system|ai|none), text_position, composition, series_count, extra_story, extras{price,discount,ribbon…}, auto_approve, profile_id, plan_source, ref_job_id, mannequin_id, styling{pose,framing,expression,gaze,outfit,wear{assetId:use},patterns{assetId:patternId}}, type_ref(auto|none|<id>), format_id`. `format_id` verilirse sunucu kilitli alanları formattan **zorla** yazar (`/api/generate` başı); fiyat/indirim, ürünler, wear/patterns ve not formdan gelir.
 
 ---
 
@@ -199,6 +201,9 @@ createJob / createSeries
   - İstem, kalıp görseli için "yalnızca biçim/kesim al, renk ve malzemeyi kullanma" der; kumaş görseli için "renk, desen ve doku birebir" der.
   - Kalıp seçimi `styling.patterns[assetId]` ile yapılır, yoksa `asset.default_pattern_id` kullanılır.
   - Kalıbın kategorisi `slot` değerini belirler (`PATTERN_CATEGORIES`). QC, kumaşın kıyafete aktarılıp aktarılmadığını denetler.
+- **Formatlar (v12):** kilitli ayar paketi + metin kuralları + sadakat seviyesi. İş oluşturulurken `fidelity`, `text_rules` ve `strict_retry` işe kopyalanır (format sonradan değişse de iş tutarlı kalır).
+  - Metin kuralları: `textRulesBlock` plana eklenir; `ruleIssues` (validatePlan içinde) tek düzeltme denemesini tetikler; `applyTextRules` büyük harf, CTA listesi ve sabit hashtag'leri deterministik uygular. Başlık kalıbında `{indirim}`/`{fiyat}` `resolveTemplate` ile grafik öğelerden doldurulur, `templateRegex` ile doğrulanır.
+  - Sadakat: `free` → `staticSystem` rehberi, `typeExampleAsset` örneği ve `guide_en` atlanır. `strict` → örnek her zaman gider ("FORMAT TEMPLATE … STRICT" satırı), QC örnek görseli ekleyip "DÜZEN:" önekli madde ister; `afterImage` "retry" döndürürse `runImageStage` bir kez yeniden çalışır (`strict_retries`), ilk denemenin dosyaları silinir. Sıkı formatta QC ayarlardan kapalı olsa da çalışır.
 - **Tür örnekleri ve rehberi (v9):** işletme × tür başına en fazla 6 örnek görsel yüklenir. Bir kez yapılan analiz `guide` (TR, plana gider) ve `guide_en` (EN, görsel istemine gider) üretir; ayrıca yazı konumu ve kompozisyon önerir. Rehber elle düzenlenirse `guide_en` silinir, çünkü artık eskimiştir.
 
 ---
@@ -215,12 +220,12 @@ createJob / createSeries
 
 ## 10. Arayüz düzeni (İçerik Üret sayfası, yukarıdan aşağıya)
 
-1. İşletme + model profili
+1. İşletme + model profili + **Format** (işletmenin formatı varsa). Format seçilince 3. kutu (Manken) ve 5. bölümdeki ayarlar gizlenir, yerine format özeti + fiyat/indirim gelir
 2. **Ürün görselleri** (kütüphane seçici, linkten ekleme)
 3. **Manken** kutusu (seçim, poz, kadraj, ifade, bakış)
 4. **Ürün ve kombin** kutusu (ürün tipi, kullanım, kalıp seçici ve "varsayılan yap", kombinin geri kalanı, uyarılar)
 5. İçerik türü (açıklama notu, tür örneği referans seçici), boyut, kompozisyon, seri sayısı, metin modu ve konumu, logo, iletişim, **Grafik öğeler** (açılır çekmece), not ve kayıtlı notlar
-6. **Plan** kutusu (en altta): yeni plan ya da arşivden plan, "planı görmeden üret" seçeneği, **Üret** düğmesi, "işletme varsayılanı yap"
+6. **Plan** kutusu (en altta): yeni plan ya da arşivden plan, "planı görmeden üret" seçeneği, **Üret** düğmesi, "işletme varsayılanı yap", "Format olarak kaydet"
 7. Sağ sütun: Sonuç (`JobResult`), yoklamayla güncellenir
 
 Sol menü: İçerik Üret, Arşiv, İşletmeler, Mankenler, Kalıplar. **En altta** ayrı olarak Veriler, Ayarlar ve Çıkış.
@@ -242,7 +247,7 @@ cd .next/standalone && DATA_DIR=/tmp/iu PORT=4300 node server.js
 **Sahte yapay zekâ sunucusu:** `node test/mock-openrouter.mjs` (port 4010).
 - Ayarlar'da sağlayıcı olarak base URL `http://localhost:4010` tanımlanır, anahtar `sk-test-123` (Google için `g-key`).
 - Gelen istekleri `GET /__log` (Bearer `sk-test-123`) gösterir. Görsel istemlerini doğrulamak için bu kullanılır.
-- Sistem istemindeki anahtar kelimelere göre sahte yanıt döner: "kalite kontrol", "içerik türü rehberi", "modelist" ve diğerleri. Yeni bir analiz eklendiğinde sahte sunucuya da karşılığı eklenir.
+- Sistem istemindeki anahtar kelimelere göre sahte yanıt döner: "kalite kontrol", "içerik türü rehberi", "modelist" ve diğerleri. QC'de "format örneği" geçen ilk istek bir "DÜZEN:" sorunu döndürür (sıkı format otomatik yeniden üretim testi için; sunucu yeniden başlayınca sıfırlanır). Yeni bir analiz eklendiğinde sahte sunucuya da karşılığı eklenir.
 - Sahte mağaza sayfaları: `/shop/urun` (JSON-LD), `/shop/og`, `/shop/blocked` (403), `/shop/redirect`, `/shop/img.jpg`.
 
 **Her sürümde yapılan kontroller:**

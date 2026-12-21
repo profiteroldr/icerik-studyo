@@ -1,11 +1,19 @@
-# İçerik Üretim v11
+# İçerik Üretim v12
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v11` (önceki fazlar: `icerik-uretim-v1` … `v10`)
+Depo: `icerik-uretim-v12` (önceki fazlar: `icerik-uretim-v1` … `v11`)
 
 ---
+
+## v12'de neler değişti?
+
+- **Formatlar (işletmeye özel, kilitli hazır ayarlar):** İçerik Üret'te ayarları yapıp *Format olarak kaydet*. Format; içerik türü, boyut, kompozisyon, metin modu/konumu, logo, iletişim, şerit/çerçeve, manken + poz/kadraj/ifade/bakış/kombin, 9:16 hikâye ve format örneğini tutar. Aynı adla kaydetmek ayarları günceller.
+- **Formatla üretim:** İçerik Üret'in üst kısmında *Format* seçilince ayarlar kilitlenir ve gizlenir; yalnızca ürün, ürünün mankende kullanımı, fiyat/indirim ve not girilir. Kilit sunucu tarafında da uygulanır. *Formattan çık* ayarları forma bırakır.
+- **Metin kuralları (işletme sayfası → Formatlar):** başlık kalıbı (`{urun} – %{indirim} İndirim`; {indirim}/{fiyat} sistemce doldurulur), başlık/destek metni kelime sınırı, başlık büyük harf, CTA seçenek listesi, açıklama yapısı, sabit hashtag'ler. Kurala uymayan plan bir kez düzelttirilir; büyük harf, CTA ve sabit hashtag'ler sistemce kesin uygulanır.
+- **Sadakat seviyesi:** *Serbest* (tür rehberi ve örnek kullanılmaz), *Rehberli* (varsayılan), *Sıkı* (seçili format örneği her zaman gider, "birebir uy" talimatı; kalite kontrol düzeni örnekle karşılaştırır, uymazsa isteğe bağlı olarak bir kez otomatik yeniden üretir).
+- Arşivde içeriğin hangi formatla üretildiği görünür.
 
 ## v11'de neler değişti?
 
@@ -211,7 +219,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v11/
+icerik-uretim-v12/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

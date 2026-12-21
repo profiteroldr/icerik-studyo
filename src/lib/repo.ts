@@ -92,6 +92,11 @@ export type Job = {
   mannequin_id: number | null;
   styling: import("./content").Styling;
   type_ref: string;
+  format_id: number | null;
+  fidelity: string;
+  text_rules: import("./content").TextRules;
+  strict_retry: number;
+  strict_retries: number;
   note: string;
   revise_note: string;
   asset_ids: number[];
@@ -117,6 +122,7 @@ type RawJob = Omit<Job, "asset_ids" | "plan" | "hashtags" | "feedback_reasons" |
   qc: string | null;
   extras: string;
   styling: string;
+  text_rules: string;
 };
 
 function parseJson<T>(s: string | null, fallback: T): T {
@@ -159,6 +165,7 @@ export function mapJob(r: RawJob): Job {
     qc: parseJson<Job["qc"]>(r.qc, null),
     extras: parseJson<Extras>(r.extras, {}),
     styling: parseJson<import("./content").Styling>(r.styling, {}),
+    text_rules: parseJson<import("./content").TextRules>(r.text_rules, {}),
   };
 }
 
@@ -246,4 +253,42 @@ export function getPattern(id: number | null | undefined): Pattern | null {
 }
 export function listPatterns(): Pattern[] {
   return getDb().prepare("SELECT * FROM patterns ORDER BY category, name").all() as Pattern[];
+}
+
+export type FormatSettings = {
+  content_type: string;
+  aspect: string;
+  composition: string;
+  text_mode: string;
+  text_position: string;
+  logo_mode: string;
+  contact_mode: string;
+  extras: { ribbon?: string; frame?: boolean };
+  mannequin_id: number | null;
+  styling: import("./content").Styling;
+  extra_story: boolean;
+  example_id: number | null;
+};
+export type Format = {
+  id: number;
+  business_id: number;
+  name: string;
+  settings: FormatSettings;
+  text_rules: import("./content").TextRules;
+  fidelity: string;
+  strict_retry: number;
+  created_at: string;
+  updated_at: string;
+};
+type RawFormat = Omit<Format, "settings" | "text_rules"> & { settings: string; text_rules: string };
+function mapFormat(r: RawFormat): Format {
+  return { ...r, settings: parseJson<FormatSettings>(r.settings, {} as FormatSettings), text_rules: parseJson(r.text_rules, {}) };
+}
+export function getFormat(id: number | null | undefined): Format | null {
+  if (!id) return null;
+  const r = getDb().prepare("SELECT * FROM formats WHERE id = ?").get(id) as RawFormat | undefined;
+  return r ? mapFormat(r) : null;
+}
+export function listFormats(businessId: number): Format[] {
+  return (getDb().prepare("SELECT * FROM formats WHERE business_id = ? ORDER BY name COLLATE NOCASE").all(businessId) as RawFormat[]).map(mapFormat);
 }

@@ -1,12 +1,12 @@
 import { getDb } from "./db";
 import crypto from "crypto";
 import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, normalizeUse, patternCategory, optEn, optLabel, OUTFITS, POSES, productTypeLabel, Styling, useInfo } from "./content";
-import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
+import { type TextRules, ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
 import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
-import { readDataFile, saveOutput, toDataUrl } from "./storage";
+import { deleteDataFile, readDataFile, saveOutput, toDataUrl } from "./storage";
 import { composeFinal, contactItems, cornersEn, OverlayText, planCorners } from "./overlay";
-import { Asset, Business, Extras, getAsset, getBusiness, getJob, fillProductType, getMannequin, getPattern, Pattern, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
+import { Asset, Business, Extras, fileInUse, getAsset, getBusiness, getJob, fillProductType, getMannequin, getPattern, Pattern, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
 
 export type NewJob = {
   business_id: number;
@@ -30,6 +30,10 @@ export type NewJob = {
   mannequin_id?: number | null;
   styling?: Styling;
   type_ref?: string;
+  format_id?: number | null;
+  fidelity?: string;
+  text_rules?: TextRules;
+  strict_retry?: boolean;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -44,8 +48,9 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
         text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name,
-        composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras, mannequin_id, styling, type_ref)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras, mannequin_id, styling, type_ref,
+        format_id, fidelity, text_rules, strict_retry)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -73,7 +78,11 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
       JSON.stringify(input.extras ?? {}),
       input.mannequin_id ?? null,
       JSON.stringify(input.styling ?? {}),
-      input.type_ref ?? "auto"
+      input.type_ref ?? "auto",
+      input.format_id ?? null,
+      input.fidelity ?? "guided",
+      JSON.stringify(input.text_rules ?? {}),
+      input.strict_retry ? 1 : 0
     );
   const id = Number(info.lastInsertRowid);
   if (input.plan) updateJob(id, { plan: input.plan, caption: input.plan.caption, hashtags: input.plan.hashtags });
@@ -126,6 +135,10 @@ export function regenerateJob(parentId: number): number {
     mannequin_id: p.mannequin_id,
     styling: p.styling,
     type_ref: p.type_ref,
+    format_id: p.format_id,
+    fidelity: p.fidelity,
+    text_rules: p.text_rules,
+    strict_retry: !!p.strict_retry,
     plan: p.plan,
     note: p.note,
     asset_ids: p.asset_ids,
@@ -215,11 +228,11 @@ function businessBlock(b: Business) {
 }
 
 /** Static part first (system prompt + type + business) so providers can cache it. */
-function staticSystem(b: Business, contentType: string) {
+function staticSystem(b: Business, contentType: string, fidelity = "guided") {
   const prompts = getPrompts();
   const typePrompt = prompts.types[contentType as keyof typeof prompts.types] ?? "";
   const rules = dislikeRules(b);
-  const guide = getTypeGuide(b.id, contentType)?.guide.trim();
+  const guide = fidelity === "free" ? "" : getTypeGuide(b.id, contentType)?.guide.trim();
   return `${prompts.system}
 
 İÇERİK TÜRÜ: ${contentTypeLabel(contentType)}
@@ -300,16 +313,84 @@ export function avoidTerms(avoid: string): string[] {
     .filter((x) => x.length >= 3);
 }
 
+// ---------- v12: format text rules ----------
+
+/** Fill system-known placeholders ({indirim}, {fiyat}) from the job's graphic extras. */
+function resolveTemplate(t: string, job: Job): string {
+  const ex = job.extras ?? {};
+  return t
+    .replace(/\{indirim\}/gi, (ex.discount ?? "").replace(/^%/, "").trim() || "{indirim}")
+    .replace(/\{fiyat\}/gi, (ex.price ?? "").trim() || "{fiyat}");
+}
+
+/** Regex for a template: literal parts must appear as-is, remaining {placeholders} match anything. */
+function templateRegex(t: string): RegExp {
+  const parts = t.split(/\{[^}]+\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
+  return new RegExp("^\\s*" + parts.join(".+?") + "\\s*$", "i");
+}
+
+/** Turkish rule lines for the plan prompt. */
+function textRulesBlock(job: Job): string {
+  const r = job.text_rules ?? {};
+  const lines: string[] = [];
+  if (r.headline_template) {
+    const t = resolveTemplate(r.headline_template, job);
+    lines.push(`- Başlık KALIBI (birebir uy): "${t}". Süslü parantezli yerleri ({urun} = ürünün kısa adı) uygun içerikle doldur, kalıbın geri kalanını AYNEN koru.`);
+  }
+  if (r.headline_max_words) lines.push(`- Başlık en fazla ${r.headline_max_words} kelime.`);
+  if (r.headline_upper) lines.push("- Başlık tamamen BÜYÜK HARF yazılacak.");
+  if (r.subtext_max_words) lines.push(`- Destek metni (subtext) en fazla ${r.subtext_max_words} kelime.`);
+  if (r.cta_options?.length) lines.push(`- CTA yalnızca şunlardan biri olabilir: ${r.cta_options.map((c) => `"${c}"`).join(", ")}.`);
+  if (r.caption_structure) lines.push(`- Açıklama (caption) yapısı: ${r.caption_structure}`);
+  if (r.fixed_hashtags?.length)
+    lines.push(`- Şu hashtag'ler sabit ve listede ilk sırada olacak: ${r.fixed_hashtags.join(" ")}; kalan ${Math.max(0, 5 - r.fixed_hashtags.length)} hashtag'i sen seç (toplam 5).`);
+  return lines.length ? "FORMAT METİN KURALLARI (zorunlu):\n" + lines.join("\n") : "";
+}
+
+function ruleIssues(plan: Plan, job: Job): string[] {
+  const r = job.text_rules ?? {};
+  const out: string[] = [];
+  if (job.text_mode === "none") return out;
+  if (r.headline_template) {
+    const t = resolveTemplate(r.headline_template, job);
+    if (!templateRegex(t).test(plan.headline)) out.push(`Başlık kalıba uymuyor; kalıp: "${t}".`);
+  }
+  if (r.headline_max_words && words(plan.headline) > r.headline_max_words) out.push(`Başlık en fazla ${r.headline_max_words} kelime olmalı.`);
+  if (r.subtext_max_words && words(plan.subtext) > r.subtext_max_words) out.push(`Destek metni en fazla ${r.subtext_max_words} kelime olmalı.`);
+  if (r.cta_options?.length && !r.cta_options.some((c) => c.toLocaleLowerCase("tr") === plan.cta.trim().toLocaleLowerCase("tr")))
+    out.push(`CTA şu seçeneklerden biri olmalı: ${r.cta_options.join(", ")}.`);
+  return out;
+}
+
+/** Deterministic fixes the system can apply itself (no AI). */
+export function applyTextRules(plan: Plan, job: Job): Plan {
+  const r = job.text_rules ?? {};
+  const p = { ...plan };
+  if (r.headline_upper && p.headline) p.headline = p.headline.toLocaleUpperCase("tr");
+  if (r.cta_options?.length && job.text_mode !== "none") {
+    const hit = r.cta_options.find((c) => c.toLocaleLowerCase("tr") === p.cta.trim().toLocaleLowerCase("tr"));
+    p.cta = hit ?? r.cta_options[0];
+  }
+  if (r.fixed_hashtags?.length) {
+    const fixed = r.fixed_hashtags.slice(0, 5);
+    const low = new Set(fixed.map((h) => h.toLocaleLowerCase("tr")));
+    const rest = p.hashtags.filter((h) => !low.has(h.toLocaleLowerCase("tr")));
+    p.hashtags = [...fixed, ...rest].slice(0, 5);
+  }
+  return p;
+}
+
 /** Cheap rule checks; any issue triggers a single text-only retry. */
-export function validatePlan(plan: Plan, b: Business, textMode: string): string[] {
-  const issues: string[] = [];
+export function validatePlan(plan: Plan, b: Business, textMode: string, job?: Job): string[] {
+  const issues: string[] = job ? ruleIssues(plan, job) : [];
+  const r = job?.text_rules ?? {};
   if (plan.hashtags.length !== 5) issues.push(`Tam 5 hashtag olmalı (şu an ${plan.hashtags.length}).`);
   if (!plan.caption) issues.push("Açıklama (caption) boş.");
   if (!plan.image_prompt) issues.push("image_prompt boş.");
   if (textMode !== "none") {
     if (!plan.headline) issues.push("Başlık (headline) boş.");
-    if (words(plan.headline) > 7) issues.push("Başlık en fazla 6 kelime olmalı.");
-    if (words(plan.subtext) > 16) issues.push("Destek metni en fazla 14 kelime olmalı.");
+    if (!r.headline_max_words && !r.headline_template && words(plan.headline) > 7) issues.push("Başlık en fazla 6 kelime olmalı.");
+    if (!r.subtext_max_words && words(plan.subtext) > 16) issues.push("Destek metni en fazla 14 kelime olmalı.");
     if (words(plan.cta) > 5) issues.push("CTA en fazla 4 kelime olmalı.");
   }
   const fields = { başlık: plan.headline, "destek metni": plan.subtext, cta: plan.cta, açıklama: plan.caption };
@@ -549,6 +630,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
     `İLETİŞİM: ${contactLine}`,
     refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "REFERANS YOK: Tasarımı tamamen sen kurgula.",
     mannequinPlanLines(job, assets),
+    textRulesBlock(job),
     feedback,
     referenceBlock(job),
     `KULLANICI NOTU: ${job.note.trim() || "(yok)"}`,
@@ -558,7 +640,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
     .join("\n\n");
 
   const images = await Promise.all(asImage.map((a) => toDataUrl(a.file, 768)));
-  const system = staticSystem(b, job.content_type);
+  const system = staticSystem(b, job.content_type, job.fidelity);
   const call = (u: string) =>
     chatText({
       provider,
@@ -574,7 +656,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
 
   let { text, cost } = await call(user);
   let plan = parsePlan(text);
-  const issues = validatePlan(plan, b, job.text_mode);
+  const issues = validatePlan(plan, b, job.text_mode, job);
   if (issues.length) {
     updateJob(job.id, { step: "Plan kurallara göre düzeltiliyor" });
     const retry = await call(`${user}\n\nÖNCEKİ YANITIN:\n${JSON.stringify(plan)}\n\nDÜZELTİLMESİ GEREKENLER:\n- ${issues.join("\n- ")}\nTüm alanları düzeltilmiş haliyle yeniden ver.`);
@@ -585,6 +667,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
       /* keep the first plan */
     }
   }
+  plan = applyTextRules(plan, job);
   updateJob(job.id, { plan, caption: plan.caption, hashtags: plan.hashtags, text_model: ms.textModel, revise_note: "" });
   addCost(job, cost);
 
@@ -619,6 +702,7 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
           : "METİN: Görsel üstü metinleri görsel modeli yazacak; yerleşimi tarif et.",
       refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "",
       mannequinPlanLines(leader, assets),
+      textRulesBlock(leader),
       feedbackBlock(b, leader.content_type),
       referenceBlock(leader),
       `KULLANICI NOTU (kampanya teması): ${leader.note.trim() || "(yok)"}`,
@@ -723,11 +807,15 @@ function imagePrompt(
       else if (a.kind === "pattern")
         lines.push(`- Image ${n}: GARMENT PATTERN (cut/shape template only): use its silhouette, length and construction; do NOT use its color, print or material – the garment is made from the fabric product.`);
       else if (a.kind === "type_example")
-        lines.push(`- Image ${n}: an EXAMPLE post of this brand for this content type. Follow its layout, composition, framing, lighting and graphic feel; do NOT copy its text, logo, products or people.`);
+        lines.push(
+          job.fidelity === "strict"
+            ? `- Image ${n}: the FORMAT TEMPLATE of this brand. STRICT: replicate its layout, framing, camera angle, product placement and scale, background, lighting and color palette as closely as possible – only the product (and person) change. Do NOT copy its text, logo or products.`
+            : `- Image ${n}: an EXAMPLE post of this brand for this content type. Follow its layout, composition, framing, lighting and graphic feel; do NOT copy its text, logo, products or people.`
+        );
     });
     lines.push("");
   }
-  const guideEn = getTypeGuide(job.business_id, job.content_type)?.guide_en.trim();
+  const guideEn = job.fidelity === "free" ? "" : getTypeGuide(job.business_id, job.content_type)?.guide_en.trim();
   if (guideEn) lines.push(`Brand rules for this content type: ${guideEn}`);
   for (const r of dislikeRules(b).en) lines.push(r);
   const ex = job.extras ?? {};
@@ -800,8 +888,15 @@ async function runImageStage(job: Job, b: Business): Promise<"done"> {
   addCost(job, img.cost);
   updateJob(job.id, { step: "Son düzenlemeler yapılıyor", image_model: img.model });
   const files = await finalize(job, b, img.image, plan);
+  const prev = getJob(job.id)!;
   updateJob(job.id, { raw_file: files.rawFile, output_file: files.outFile });
-  await afterImage(getJob(job.id)!, b);
+  // A strict-format retry replaces the first attempt: drop its files.
+  for (const f of [prev.raw_file, prev.output_file]) if (f && f !== files.rawFile && f !== files.outFile && !fileInUse(f, job.id)) deleteDataFile(f);
+  if ((await afterImage(getJob(job.id)!, b)) === "retry") {
+    getDb().prepare("UPDATE jobs SET strict_retries = strict_retries + 1 WHERE id = ?").run(job.id);
+    updateJob(job.id, { step: "Formata uymadı – bir kez yeniden üretiliyor" });
+    return runImageStage(getJob(job.id)!, b);
+  }
   return "done";
 }
 
@@ -840,7 +935,8 @@ async function runReviseImage(job: Job, b: Business): Promise<"done"> {
 
 /** Example post of this business for the job's content type, used as layout/style reference. */
 function typeExampleAsset(job: Job): Asset | null {
-  const ref = job.type_ref ?? "auto";
+  if (job.fidelity === "free") return null;
+  const ref = job.fidelity === "strict" && job.type_ref === "none" ? "auto" : job.type_ref ?? "auto";
   if (ref === "none") return null;
   const list = listTypeExamples(job.business_id, job.content_type);
   if (!list.length) return null;
@@ -856,14 +952,17 @@ function styleAsset(b: Business): Asset | null {
 }
 
 /** Quality check + optional free story version after an image is ready. */
-async function afterImage(job: Job, b: Business) {
-  if (getGenSettings().qc && job.raw_file) {
+async function afterImage(job: Job, b: Business): Promise<"retry" | void> {
+  // Strict formats always get a QC (layout check), even if QC is off in settings.
+  if ((getGenSettings().qc || job.fidelity === "strict") && job.raw_file) {
     updateJob(job.id, { step: "Kalite kontrolü" });
     try {
       const r = await qualityCheck(job, b);
       if (r) {
         updateJob(job.id, { qc: { ok: r.ok, issues: r.issues } });
         addCost(job, r.cost);
+        const layoutOff = r.issues.some((i) => /^\s*DÜZEN\s*:/i.test(i));
+        if (layoutOff && job.fidelity === "strict" && job.strict_retry && job.strict_retries < 1) return "retry";
       }
     } catch (e) {
       console.error("qc", job.id, e);
@@ -891,7 +990,13 @@ async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issue
   const mann = jobMannequin(job);
   const faceRef = mann?.images.find((im) => im.role === "face") ?? mann?.images[0];
   if (faceRef) images.push(await toDataUrl(faceRef.file, 768));
+  const strictEx = job.fidelity === "strict" ? typeExampleAsset(job) : null;
+  if (strictEx) images.push(await toDataUrl(strictEx.file, 768));
   const checks: string[] = [];
+  if (strictEx)
+    checks.push(
+      `Görsel 1'in düzeni, format örneği olan Görsel ${images.length} ile uyumlu mu (ürünün yeri ve boyutu, kadraj, arka plan, ışık, renk dünyası)? Belirgin bir düzen farkı varsa o maddeyi "DÜZEN:" ile başlat. Ürün ve yazıların farklı olması normaldir.`
+    );
   const tailored = product && mann ? patternOf(job, product) : null;
   if (tailored)
     checks.push(`Mankenin giydiği ${patternCategory(tailored.category).label.toLocaleLowerCase("tr")}, Görsel 2'deki kumaşın renk ve desenini taşıyor mu? Kumaş deseni kıyafete aktarılmamışsa ya da kıyafet farklı renkteyse bildir.`);
@@ -914,7 +1019,7 @@ async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issue
     model: ms.textModel,
     system:
       "Sosyal medya görsellerini denetleyen bir kalite kontrol uzmanısın. Yalnızca gerçek ve belirgin sorunları bildir; estetik tercihleri sorun sayma. Yanıt: {\"ok\": boolean, \"issues\": [kısa Türkçe maddeler]}. Sorun yoksa ok=true ve issues boş.",
-    user: `Görsel 1: üretilen görsel.${product ? " Görsel 2: ürünün referans fotoğrafı." : ""}${faceRef ? ` Görsel ${images.length}: mankenin kimlik referansı.` : ""}\nKontrol et:\n- ${checks.join("\n- ")}`,
+    user: `Görsel 1: üretilen görsel.${product ? " Görsel 2: ürünün referans fotoğrafı." : ""}${faceRef ? ` Görsel ${product ? 3 : 2}: mankenin kimlik referansı.` : ""}${strictEx ? ` Görsel ${images.length}: format örneği.` : ""}\nKontrol et:\n- ${checks.join("\n- ")}`,
     images,
     schema: "qc",
     tag: { business_id: b.id, job_id: job.id, kind: "qc" },

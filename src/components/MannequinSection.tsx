@@ -13,6 +13,7 @@ export default function MannequinSection({
   setStyling,
   selectedProducts,
   onAssetChange,
+  hideMannequin,
 }: {
   mannequinId: number | null;
   setMannequinId: (id: number | null) => void;
@@ -20,6 +21,7 @@ export default function MannequinSection({
   setStyling: (s: Styling) => void;
   selectedProducts: Asset[];
   onAssetChange: (a: Asset) => void;
+  hideMannequin?: boolean;
 }) {
   const [list, setList] = useState<Mannequin[]>([]);
   const [patterns, setPatterns] = useState<Pattern[]>([]);
@@ -92,6 +94,7 @@ export default function MannequinSection({
 
   return (
     <>
+    {!hideMannequin && (
     <div className="card stack">
       <div className="row between">
         <h2 style={{ margin: 0 }}>Manken</h2>
@@ -122,6 +125,7 @@ export default function MannequinSection({
       )}
 
     </div>
+    )}
 
     <div className="card stack">
       <div>

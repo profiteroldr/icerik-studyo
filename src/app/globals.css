@@ -278,3 +278,11 @@ input.warn { border-color: #d97706; }
 .patpick button.pp img { width: 72px; height: 72px; object-fit: contain; border-radius: 4px; background: #fafbfc; }
 .patpick button.pp.on { border-color: var(--accent); background: var(--accent-soft); outline: 1px solid var(--accent); }
 .patpick span { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* v12 */
+.fmt { border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.fmt-head { padding: 12px 14px; cursor: pointer; }
+.fmt-head:hover { background: #fafbfc; }
+.fmt-body { padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+.fmt-body h3 { margin: 10px 0 8px; }
+.fmt-body input[type=number] { width: 100%; }

@@ -52,6 +52,7 @@ export type Job = {
   extras: Extras;
   mannequin_id: number | null;
   mannequin_name?: string | null;
+  format_name?: string | null;
   styling: Styling;
   children?: { id: number; aspect: string; output_file: string }[];
   series?: { id: number; series_index: number; status: string }[];
@@ -125,3 +126,16 @@ export type TypeExample = { id: number; business_id: number; content_type: strin
 export type TypeGuide = { business_id: number; content_type: string; guide: string; guide_en: string; text_position: string; composition: string; example_count: number; updated_at: string };
 export type TypeData = { examples: TypeExample[]; guides: TypeGuide[] };
 export type Pattern = { id: number; name: string; category: string; description: string; file: string; width: number; height: number; default_for?: number };
+export type TextRules = { headline_template?: string; headline_max_words?: number; headline_upper?: boolean; subtext_max_words?: number; cta_options?: string[]; caption_structure?: string; fixed_hashtags?: string[] };
+export type Format = {
+  id: number;
+  business_id: number;
+  name: string;
+  settings: {
+    content_type: string; aspect: string; composition: string; text_mode: string; text_position: string; logo_mode: string; contact_mode: string;
+    extras: { ribbon?: string; frame?: boolean }; mannequin_id: number | null; styling: Styling; extra_story: boolean; example_id: number | null;
+  };
+  text_rules: TextRules;
+  fidelity: string;
+  strict_retry: number;
+};

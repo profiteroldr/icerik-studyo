@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { api } from "./api";
 import AssetPicker from "./AssetPicker";
 import TypeExamplesCard from "./TypeExamplesCard";
+import FormatsCard from "./FormatsCard";
 import ImportModal from "./ImportModal";
 import type { Asset, Business } from "./types";
 import { LOGO_POSITIONS } from "@/lib/content";
@@ -255,6 +256,8 @@ export default function BusinessEditor({ id }: { id: number | null }) {
           </label>
         </div>
       )}
+
+      {id !== null && <FormatsCard businessId={id} />}
 
       {id !== null && <TypeExamplesCard businessId={id} />}
 

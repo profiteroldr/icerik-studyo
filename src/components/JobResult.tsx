@@ -430,6 +430,7 @@ export default function JobResult({
           {job.profile_name && <> · Profil: {job.profile_name}</>}
           {job.composition && job.composition !== "auto" && <> · {compositionInfo(job.composition).label}</>}
           {job.series_index && <> · Seri #{job.series_index}</>}
+          {job.format_name && <> · Format: {job.format_name}</>}
           {job.mannequin_name && <> · Manken: {job.mannequin_name}{job.styling?.pose ? ` (${optLabel(POSES, job.styling.pose)})` : ""}</>}
           {job.image_model && <> · <span className="mono">{job.image_model}</span></>}
           {job.kind !== "full" && job.parent_id && <> · #{job.parent_id} içeriğinden {KIND_TEXT[job.kind]}</>}

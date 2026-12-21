@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
-import type { Asset, Business, Extras, Job, PlanItem, Profile, Styling, TypeData } from "./types";
+import type { Asset, Business, Extras, Format, Job, PlanItem, Profile, Styling, TypeData } from "./types";
 import ExtrasFields from "./ExtrasFields";
 import MannequinSection from "./MannequinSection";
 import ImportModal, { ImportResult } from "./ImportModal";
 import PlanPicker from "./PlanPicker";
 import NoteBar from "./NoteBar";
-import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, FIDELITY, hasTextRules, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 
 type FullBusiness = Business & { assets: Asset[] };
 
@@ -51,6 +51,9 @@ export default function GenerateView() {
   const [profiles, setProfiles] = useState<Profile[] | null>(null);
   const [profileId, setProfileId] = useState<number | null>(null);
   const [defMsg, setDefMsg] = useState("");
+  const [formats, setFormats] = useState<Format[]>([]);
+  const [formatId, setFormatId] = useState<number | null>(null);
+  const format = formats.find((f) => f.id === formatId) ?? null;
 
   useEffect(() => {
     const planParam = Number(new URLSearchParams(window.location.search).get("plan")) || null;
@@ -104,6 +107,8 @@ export default function GenerateView() {
     setTypeRef("auto");
     setGuideNote("");
     api<TypeData>(`/api/businesses/${id}/type-examples`).then(setTypeData).catch(() => setTypeData({ examples: [], guides: [] }));
+    setFormatId(null);
+    api<Format[]>(`/api/businesses/${id}/formats`).then(setFormats).catch(() => setFormats([]));
     setLogoId(b.logo_asset_id);
     const hasLogo = b.assets.some((a) => a.kind === "logo");
     setLogoMode((m) => (hasLogo ? (m === "none" ? "overlay" : m) : "none"));
@@ -222,6 +227,7 @@ export default function GenerateView() {
           mannequin_id: mannequinId,
           styling: mannequinId ? styling : {},
           type_ref: typeRef,
+          format_id: formatId,
           ref_job_id: planMode === "archive" && refPlan ? refPlan.id : null,
           extra_story: extraStory && aspect !== "9:16",
         },
@@ -232,6 +238,67 @@ export default function GenerateView() {
       setErr((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  /** Selecting a format copies its settings into the form (so leaving the format keeps them). */
+  function pickFormat(id: number | null) {
+    setFormatId(id);
+    const f = formats.find((x) => x.id === id);
+    if (!f) return;
+    const st = f.settings;
+    setContentType(st.content_type);
+    setAspect(st.aspect);
+    setComposition(st.composition);
+    setTextMode(st.text_mode);
+    setTextPos(st.text_position);
+    setLogoMode(st.logo_mode);
+    setContactMode(st.contact_mode);
+    setExtraStory(!!st.extra_story);
+    setExtras((x) => ({ price: x.price, discount: x.discount, ...(st.extras ?? {}) }));
+    setMannequinId(st.mannequin_id ?? null);
+    setStyling((s) => ({ ...(st.styling ?? {}), wear: s.wear, patterns: s.patterns }));
+    setTypeRef(st.example_id ? String(st.example_id) : "auto");
+    setSeriesCount(1);
+  }
+
+  async function saveFormat() {
+    if (!biz) return;
+    const name = window.prompt(
+      "Format adı (aynı adla kayıtlı bir format varsa ayarları güncellenir):",
+      format?.name ?? CONTENT_TYPES.find((c) => c.id === contentType)?.label ?? ""
+    );
+    if (!name?.trim()) return;
+    try {
+      const f = await api<Format & { updated: boolean }>(`/api/businesses/${biz.id}/formats`, {
+        body: {
+          name,
+          settings: {
+            content_type: contentType,
+            aspect,
+            composition,
+            text_mode: textMode,
+            text_position: textPos,
+            logo_mode: logoMode,
+            contact_mode: contactMode,
+            extras: { ribbon: extras.ribbon, frame: extras.frame },
+            mannequin_id: mannequinId,
+            styling: mannequinId ? { ...styling, wear: undefined, patterns: undefined } : {},
+            extra_story: extraStory,
+            example_id: /^\d+$/.test(typeRef) ? Number(typeRef) : null,
+          },
+        },
+      });
+      const list = await api<Format[]>(`/api/businesses/${biz.id}/formats`);
+      setFormats(list);
+      setFormatId(f.id);
+      setDefMsg(
+        f.updated
+          ? `"${f.name}" formatı güncellendi.`
+          : `"${f.name}" formatı kaydedildi. Metin kuralları ve sadakat seviyesini işletme sayfasındaki Formatlar bölümünden ayarlayabilirsin.`
+      );
+    } catch (e) {
+      setDefMsg((e as Error).message);
     }
   }
 
@@ -316,6 +383,17 @@ export default function GenerateView() {
                   ))}
                 </select>
               </label>
+              {formats.length > 0 && (
+                <label className="field" style={{ flex: 1, minWidth: 200 }}>
+                  <span>Format</span>
+                  <select value={formatId ?? ""} onChange={(e) => pickFormat(e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">Formatsız (serbest ayar)</option>
+                    {formats.map((f) => (
+                      <option key={f.id} value={f.id}>{f.name}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <div className="row" style={{ alignSelf: "flex-end" }}>
                 {biz && <Link className="btn" href={`/isletmeler/${biz.id}`}>Düzenle</Link>}
                 <Link className="btn" href="/isletmeler/yeni">Yeni işletme</Link>
@@ -341,9 +419,49 @@ export default function GenerateView() {
                 setStyling={setStyling}
                 selectedProducts={biz.assets.filter((a) => a.kind === "product" && selected.includes(a.id))}
                 onAssetChange={(a) => setAssets(biz.assets.map((x) => (x.id === a.id ? a : x)))}
+                hideMannequin={!!format}
               />
 
               <div className="card stack">
+                {format && (
+                  <div className="stack">
+                    <div className="row between">
+                      <h2 style={{ margin: 0 }}>Format: {format.name}</h2>
+                      <span className={`badge ${format.fidelity === "strict" ? "default" : ""}`}>{FIDELITY.find((f) => f.id === format.fidelity)?.label}</span>
+                    </div>
+                    <div className="small muted">
+                      {[
+                        CONTENT_TYPES.find((c) => c.id === format.settings.content_type)?.label,
+                        format.settings.aspect,
+                        COMPOSITIONS.find((c) => c.id === format.settings.composition)?.label,
+                        `metin: ${TEXT_MODES.find((t) => t.id === format.settings.text_mode)?.label ?? ""}${format.settings.text_mode === "system" ? ` (${TEXT_POSITIONS.find((t) => t.id === format.settings.text_position)?.label ?? ""})` : ""}`,
+                        format.settings.mannequin_id ? "manken formatta" : "",
+                        format.settings.extras?.ribbon ? `şerit: ${format.settings.extras.ribbon}` : "",
+                        format.settings.extras?.frame ? "çerçeve" : "",
+                        hasTextRules(format.text_rules) ? "metin kuralları var" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </div>
+                    <div className="msg info small">Bu format kilitli: içerik türü, boyut, kompozisyon, metin, logo, iletişim, grafik öğeler ve manken ayarları formattan gelir. Sen yalnızca ürünü, ürünün mankende kullanımını, fiyat/indirimi ve notu seçersin.</div>
+                    <div className="grid2">
+                      <label className="field">
+                        <span>Fiyat (isteğe bağlı)</span>
+                        <input value={extras.price ?? ""} onChange={(e) => setExtras({ ...extras, price: e.target.value })} placeholder="Örn: 249,90 TL" />
+                      </label>
+                      <label className="field">
+                        <span>İndirim (isteğe bağlı)</span>
+                        <input value={extras.discount ?? ""} onChange={(e) => setExtras({ ...extras, discount: e.target.value })} placeholder="Örn: %30" />
+                      </label>
+                    </div>
+                    <div className="row">
+                      <button className="btn small" onClick={() => setFormatId(null)}>Formattan çık (ayarlar formda kalır)</button>
+                      <Link className="btn small" href={`/isletmeler/${biz.id}#formatlar`}>Formatı düzenle</Link>
+                    </div>
+                  </div>
+                )}
+                {!format && (
+                  <>
                 <div>
                   <h2>İçerik türü</h2>
                   <div className="seg">
@@ -481,6 +599,8 @@ export default function GenerateView() {
                     </div>
                   )}
                 </div>
+                  </>
+                )}
                 <label className="field">
                   <span>Not (isteğe bağlı)</span>
                   <textarea
@@ -551,7 +671,10 @@ export default function GenerateView() {
                       : seriesCount > 1 ? (autoApprove ? `${seriesCount} İçerik Üret` : `${seriesCount} Plan Oluştur`) : autoApprove ? "İçerik Üret" : "Plan Oluştur"}
                 </button>
                 <div className="row between">
-                  <button className="btn small" onClick={saveDefaults}>Bu ayarları işletme varsayılanı yap</button>
+                  <div className="row" style={{ gap: 6 }}>
+                    <button className="btn small" onClick={saveDefaults}>Bu ayarları işletme varsayılanı yap</button>
+                    {!format && <button className="btn small" onClick={saveFormat}>Format olarak kaydet</button>}
+                  </div>
                   {defMsg && <span className="muted small">{defMsg}</span>}
                 </div>
               </div>
