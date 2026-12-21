@@ -25,6 +25,7 @@ export default function MannequinSection({
 }) {
   const [list, setList] = useState<Mannequin[]>([]);
   const [patterns, setPatterns] = useState<Pattern[]>([]);
+  const [otherOpen, setOtherOpen] = useState<Record<number, boolean>>({});
   useEffect(() => {
     api<Mannequin[]>("/api/mannequins").then(setList).catch(() => {});
     api<Pattern[]>("/api/patterns").then(setPatterns).catch(() => {});
@@ -144,18 +145,65 @@ export default function MannequinSection({
                     {PRODUCT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                 </label>
-                <label className="field">
-                  <span>{mannequinId ? "Mankende kullanım" : "Kullanım (manken seçilince)"}</span>
-                  <select value={useOf(a)} disabled={!mannequinId || !a.product_type} onChange={(e) => setUse(a, e.target.value)}>
-                    <option value="auto">Otomatik (yapay zekâ seçsin){normalizeUse(a.wear_mode) === "auto" ? " · varsayılan" : ""}</option>
-                    {usesFor(a.product_type).map((o) => (
-                      <option key={o.id} value={o.id}>
+                {a.product_type === "fabric" ? (
+                  <div className="field">
+                    <span>{mannequinId ? "Mankende kullanım" : "Kullanım (manken seçilince)"}</span>
+                    <div className="seg usebtns">
+                      <button
+                        type="button"
+                        className={useOf(a) === "fabric_pattern" ? "on" : ""}
+                        disabled={!mannequinId}
+                        onClick={() => {
+                          setUse(a, "fabric_pattern");
+                          setOtherOpen((o) => ({ ...o, [a.id]: false }));
+                        }}
+                      >
+                        Kalıp
+                      </button>
+                      <button
+                        type="button"
+                        className={useOf(a) !== "fabric_pattern" ? "on" : ""}
+                        disabled={!mannequinId}
+                        onClick={() => setOtherOpen((o) => ({ ...o, [a.id]: !o[a.id] }))}
+                        aria-expanded={!!otherOpen[a.id]}
+                        title={useOf(a) === "auto" ? "Otomatik" : useInfo(useOf(a)).label}
+                      >
+                        {useOf(a) !== "fabric_pattern" ? `Diğer: ${useOf(a) === "auto" ? "Otomatik" : useInfo(useOf(a)).label}` : "Diğer"} {otherOpen[a.id] ? "▴" : "▾"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="field">
+                    <span>{mannequinId ? "Mankende kullanım" : "Kullanım (manken seçilince)"}</span>
+                    <select value={useOf(a)} disabled={!mannequinId || !a.product_type} onChange={(e) => setUse(a, e.target.value)}>
+                      <option value="auto">Otomatik (yapay zekâ seçsin){normalizeUse(a.wear_mode) === "auto" ? " · varsayılan" : ""}</option>
+                      {usesFor(a.product_type).map((o) => (
+                        <option key={o.id} value={o.id}>
+                          {o.label}
+                          {o.id === normalizeUse(a.wear_mode) ? " · varsayılan" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {mannequinId && a.product_type === "fabric" && otherOpen[a.id] && (
+                  <div className="usedrawer">
+                    {[{ id: "auto", label: "Otomatik (yapay zekâ seçsin)" }, ...usesFor("fabric").filter((u) => u.id !== "fabric_pattern")].map((o) => (
+                      <button
+                        type="button"
+                        key={o.id}
+                        className={useOf(a) === o.id ? "on" : ""}
+                        onClick={() => {
+                          setUse(a, o.id);
+                          setOtherOpen((x) => ({ ...x, [a.id]: false }));
+                        }}
+                      >
                         {o.label}
-                        {o.id === normalizeUse(a.wear_mode) ? " · varsayılan" : ""}
-                      </option>
+                        {o.id === normalizeUse(a.wear_mode) ? <span className="muted"> · varsayılan</span> : null}
+                      </button>
                     ))}
-                  </select>
-                </label>
+                  </div>
+                )}
                 {mannequinId && useOf(a) === "fabric_pattern" && (
                   <div className="patpick">
                     {patterns.length === 0 ? (

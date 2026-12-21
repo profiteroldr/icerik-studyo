@@ -63,8 +63,8 @@ h3 { font-size: 13px; margin: 0 0 8px; font-weight: 600; color: var(--muted); te
 }
 
 /* forms */
-label.field { display: block; }
-label.field > span { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; color: #374151; }
+label.field, div.field { display: block; }
+label.field > span, div.field > span { display: block; font-size: 12.5px; font-weight: 600; margin-bottom: 5px; color: #374151; }
 input[type=text], input[type=password], input[type=email], input[type=url], input:not([type]), select, textarea {
   width: 100%; font: inherit; color: inherit; background: #fff; border: 1px solid var(--line-strong);
   border-radius: 8px; padding: 8px 10px; outline: none;
@@ -297,3 +297,10 @@ input.warn { border-color: #d97706; }
 .toast.ok { border-left-color: #2fb06b; }
 .toast.err { border-left-color: #e5484d; }
 @keyframes toastin { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.usebtns { display: grid; grid-template-columns: 1fr 1.6fr; }
+.usebtns button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.usedrawer { grid-column: 2 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: #fafbfc; animation: toastin .15s ease-out; }
+.usedrawer button { font: inherit; font-size: 13.5px; text-align: left; border: 1px solid var(--line-strong); background: #fff; border-radius: 8px; padding: 8px 10px; cursor: pointer; }
+.usedrawer button:hover { border-color: var(--accent); }
+.usedrawer button.on { border-color: var(--accent); background: var(--accent-soft); outline: 1px solid var(--accent); }
+.usebtns button { height: 40px; }
