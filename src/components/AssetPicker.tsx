@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Asset } from "./types";
@@ -116,9 +117,9 @@ export default function AssetPicker(props: {
                 <button
                   className="x"
                   title="Sil"
-                  onClick={(e) => {
+                  onClick={async (e) => {
                     e.stopPropagation();
-                    if (confirm("Bu görsel kütüphaneden silinsin mi?")) props.onDelete!(a.id);
+                    if (await ask("Bu görsel kütüphaneden silinsin mi?", { danger: true })) props.onDelete!(a.id);
                   }}
                 >
                   ×
@@ -181,7 +182,7 @@ export default function AssetPicker(props: {
                   className="btn small"
                   title="Bu görseli ortak Kalıplar kütüphanesine taşır (ürünlerden kalkar)"
                   onClick={async () => {
-                    if (!confirm("Bu görsel ürünlerden kaldırılıp Kalıplar'a taşınsın mı? Kumaşları bu kesimle gösterebilirsin.")) return;
+                    if (!(await ask("Bu görsel ürünlerden kaldırılıp Kalıplar'a taşınsın mı? Kumaşları bu kesimle gösterebilirsin.", { okLabel: "Kalıba dönüştür" }))) return;
                     await api(`/api/assets/${current.id}/to-pattern`, { method: "POST" });
                     props.onAssetsChange?.(props.assets.filter((x) => x.id !== current.id));
                     setEditing(null);

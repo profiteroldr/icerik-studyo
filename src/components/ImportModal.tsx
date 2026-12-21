@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "./Dialogs";
 import { useState } from "react";
 import { api } from "./api";
 import type { Asset } from "./types";
@@ -52,7 +53,7 @@ export default function ImportModal({ businessId, onClose, onDone }: { businessI
       const r = await api<{ assets: Asset[]; errors: string[] }>(`/api/businesses/${businessId}/import-url/save`, {
         body: { url: p.url, name: p.name, price: p.price, description: p.description, images: picked, kind, analyze },
       });
-      if (r.errors.length) alert("Bazı görseller indirilemedi:\n" + r.errors.join("\n"));
+      if (r.errors.length) notify("Bazı görseller indirilemedi:\n" + r.errors.join("\n"), "err");
       onDone({ assets: r.assets, name: p.name, price: p.price });
     } catch (e) {
       setErr((e as Error).message);

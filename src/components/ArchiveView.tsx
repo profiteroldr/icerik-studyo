@@ -1,4 +1,5 @@
 "use client";
+import { ask, notify } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import JobResult from "./JobResult";
@@ -31,17 +32,17 @@ export default function ArchiveView() {
   const [deleting, setDeleting] = useState(false);
 
   async function bulkDelete(ids: number[]) {
-    if (!confirm(`${ids.length} içerik kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`)) return;
+    if (!(await ask(`${ids.length} içerik kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`, { danger: true }))) return;
     setDeleting(true);
     try {
       const r = await api<{ deleted: number; skipped: number }>("/api/jobs/bulk-delete", { body: { ids } });
-      if (r.skipped) alert(`${r.deleted} içerik silindi. Üretimi süren ${r.skipped} içerik atlandı.`);
+      notify(r.skipped ? `${r.deleted} içerik silindi. Üretimi süren ${r.skipped} içerik atlandı.` : `${r.deleted} içerik silindi.`, r.skipped ? "info" : "ok");
       setSel([]);
       setSelecting(false);
       load(0);
       api<typeof stats>("/api/stats").then(setStats).catch(() => {});
     } catch (e) {
-      alert((e as Error).message);
+      notify((e as Error).message, "err");
     } finally {
       setDeleting(false);
     }
@@ -60,7 +61,7 @@ export default function ArchiveView() {
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) {
-      alert((e as Error).message);
+      notify((e as Error).message, "err");
     } finally {
       setExporting(false);
     }

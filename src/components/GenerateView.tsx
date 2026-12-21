@@ -1,4 +1,5 @@
 "use client";
+import { askText, notify } from "./Dialogs";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl, storageGet, storageSet } from "./api";
@@ -264,10 +265,12 @@ export default function GenerateView() {
 
   async function saveFormat() {
     if (!biz) return;
-    const name = window.prompt(
-      "Format adı (aynı adla kayıtlı bir format varsa ayarları güncellenir):",
-      format?.name ?? CONTENT_TYPES.find((c) => c.id === contentType)?.label ?? ""
-    );
+    const name = await askText("Aynı adla kayıtlı bir format varsa ayarları güncellenir.", {
+      title: "Format olarak kaydet",
+      value: format?.name ?? CONTENT_TYPES.find((c) => c.id === contentType)?.label ?? "",
+      placeholder: "Örn: Haftalık Kampanya",
+      okLabel: "Kaydet",
+    });
     if (!name?.trim()) return;
     try {
       const f = await api<Format & { updated: boolean }>(`/api/businesses/${biz.id}/formats`, {
@@ -292,13 +295,14 @@ export default function GenerateView() {
       const list = await api<Format[]>(`/api/businesses/${biz.id}/formats`);
       setFormats(list);
       setFormatId(f.id);
-      setDefMsg(
+      notify(
         f.updated
           ? `"${f.name}" formatı güncellendi.`
-          : `"${f.name}" formatı kaydedildi. Metin kuralları ve sadakat seviyesini işletme sayfasındaki Formatlar bölümünden ayarlayabilirsin.`
+          : `"${f.name}" formatı kaydedildi. Metin kuralları ve sadakat seviyesini işletme sayfasındaki Formatlar bölümünden ayarlayabilirsin.`,
+        "ok"
       );
     } catch (e) {
-      setDefMsg((e as Error).message);
+      notify((e as Error).message, "err");
     }
   }
 

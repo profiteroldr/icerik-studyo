@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import ProfilesCard from "./ProfilesCard";
@@ -61,7 +62,7 @@ function Providers({ providers, reload }: { providers: Provider[]; reload: () =>
     }
   }
   async function remove(id: number) {
-    if (!confirm("Sağlayıcı ve kayıtlı anahtarı silinsin mi?")) return;
+    if (!(await ask("Sağlayıcı ve kayıtlı anahtarı silinsin mi?", { danger: true }))) return;
     await api(`/api/providers/${id}`, { method: "DELETE" });
     reload();
   }
@@ -278,7 +279,7 @@ function Backup() {
   const [busy, setBusy] = useState(false);
   async function restore(file: File | undefined) {
     if (!file) return;
-    if (!confirm("Mevcut tüm veriler silinip yedekteki verilerle değiştirilecek. Devam edilsin mi?")) return;
+    if (!(await ask("Mevcut tüm veriler silinip yedekteki verilerle değiştirilecek. Devam edilsin mi?", { danger: true, okLabel: "Geri yükle" }))) return;
     setBusy(true);
     setMsg(null);
     try {

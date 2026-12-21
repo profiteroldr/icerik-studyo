@@ -60,6 +60,7 @@ src/
     MannequinList/Editor, PatternLibrary, TypeExamplesCard, PlanPicker, NoteBar,
     ExtrasFields (grafik öğeler), ImportModal (linkten ürün), SettingsView,
     ProfilesCard, ModelPicker, DataView (Veriler), Sidebar, AuthForm
+    Dialogs.tsx         # uygulama içi onay/metin pencereleri + bildirimler (ask, askText, notify)
     api.ts              # fetch sarmalayıcı: api<T>(url, {body|form|method}), fileUrl(), storageGet/Set
     types.ts            # istemci tipleri (sunucu tiplerinin aynası)
   lib/                                  # sunucu mantığı
@@ -85,6 +86,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 - Her rota `route(async (req, ctx) => …)` sarmalayıcısını kullanır (`lib/http.ts`). Hata için `throw new HttpError(status, "Türkçe mesaj")`, yanıt için `json(x)`, kimlik numarası için `intParam(...)` kullanılır.
 - Dinamik parametreler: `type Ctx = { params: Promise<{ id: string }> }` ve `(await params).id`.
 - Kullanıcıya görünen tüm metinler Türkçedir. Görsel modeline giden istemler İngilizcedir.
+- **Tarayıcının `alert` / `confirm` / `prompt` pencereleri ASLA kullanılmaz.** Yerine `components/Dialogs.tsx`: `await ask(mesaj, { danger, okLabel })` (onay), `await askText(mesaj, { title, value })` (metin girişi), `notify(mesaj, "ok" | "err" | "info")` (sağ altta bildirim). `DialogHost` panel layout'unda bir kez bağlıdır.
 
 ---
 

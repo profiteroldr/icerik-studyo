@@ -1,4 +1,5 @@
 "use client";
+import { ask, notify } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import type { Extras, Job, Plan } from "./types";
@@ -111,7 +112,7 @@ function RetextForm({ job, onDone }: { job: Job; onDone: (id: number) => void })
       const r = await api<{ id: number }>(`/api/jobs/${job.id}/retext`, { body: { ...t, extras: ex } });
       onDone(r.id);
     } catch (e) {
-      alert((e as Error).message);
+      notify((e as Error).message, "err");
     } finally {
       setBusy(false);
     }
@@ -213,7 +214,7 @@ export default function JobResult({
       setCaptionNote("");
       onJobChange?.(r.id);
     } catch (e) {
-      alert((e as Error).message);
+      notify((e as Error).message, "err");
     } finally {
       setBusy(false);
     }
@@ -236,12 +237,12 @@ export default function JobResult({
   }
 
   async function remove() {
-    if (!confirm("Bu içerik arşivden silinsin mi?")) return;
+    if (!(await ask("Bu içerik arşivden silinsin mi?", { danger: true }))) return;
     try {
       await api(`/api/jobs/${job!.id}`, { method: "DELETE" });
       onDeleted?.();
     } catch (e) {
-      alert((e as Error).message);
+      notify((e as Error).message, "err");
     }
   }
 

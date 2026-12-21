@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Pattern } from "./types";
@@ -60,8 +61,8 @@ export default function PatternLibrary() {
       await load();
     }, "Kesim tanımı çıkarıldı.");
 
-  const remove = (p: Pattern) =>
-    confirm(`"${p.name}" kalıbı silinsin mi?${p.default_for ? ` ${p.default_for} ürünün varsayılan kalıbı kaldırılacak.` : ""}`) &&
+  const remove = async (p: Pattern) =>
+    (await ask(`"${p.name}" kalıbı silinsin mi?${p.default_for ? ` ${p.default_for} ürünün varsayılan kalıbı kaldırılacak.` : ""}`, { danger: true })) &&
     act("delete", async () => {
       await api(`/api/patterns/${p.id}`, { method: "DELETE" });
       if (edit?.id === p.id) setEdit(null);

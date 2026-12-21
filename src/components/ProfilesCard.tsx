@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import ModelPicker from "./ModelPicker";
@@ -80,7 +81,7 @@ export default function ProfilesCard({ providers, onChanged }: { providers: Prov
   }
 
   async function remove(p: Profile) {
-    if (!confirm(`"${p.name}" profili silinsin mi?`)) return;
+    if (!(await ask(`"${p.name}" profili silinsin mi?`, { danger: true }))) return;
     await api(`/api/profiles/${p.id}`, { method: "DELETE" });
     if (draft?.id === p.id) setDraft(null);
     load();

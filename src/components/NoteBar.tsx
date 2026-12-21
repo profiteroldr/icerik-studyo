@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import type { Note } from "./types";
@@ -41,7 +42,7 @@ export default function NoteBar({ businessId, note, setNote }: { businessId: num
 
   async function remove() {
     const n = notes.find((x) => x.id === picked);
-    if (!n || !confirm(`"${n.title}" notu silinsin mi?`)) return;
+    if (!n || !(await ask(`"${n.title}" notu silinsin mi?`, { danger: true }))) return;
     await api(`/api/notes/${n.id}`, { method: "DELETE" });
     setPicked("");
     load();

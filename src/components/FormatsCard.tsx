@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Dialogs";
 import { useEffect, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Format, TextRules, TypeData } from "./types";
@@ -86,7 +87,7 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
   }
 
   async function remove(f: Format) {
-    if (!confirm(`"${f.name}" formatı silinsin mi? Arşivdeki içerikler etkilenmez.`)) return;
+    if (!(await ask(`"${f.name}" formatı silinsin mi? Arşivdeki içerikler etkilenmez.`, { danger: true }))) return;
     await api(`/api/formats/${f.id}`, { method: "DELETE" });
     setList((l) => l.filter((x) => x.id !== f.id));
     setOpenId(null);

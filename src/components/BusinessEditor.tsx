@@ -1,4 +1,5 @@
 "use client";
+import { ask, notify } from "./Dialogs";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "./api";
@@ -94,7 +95,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
   }
 
   async function remove() {
-    if (!confirm(`"${form.name}" ve tüm görselleri/içerikleri kalıcı olarak silinsin mi?`)) return;
+    if (!(await ask(`"${form.name}" ve tüm görselleri/içerikleri kalıcı olarak silinsin mi?`, { danger: true }))) return;
     await api(`/api/businesses/${id}`, { method: "DELETE" });
     router.replace("/isletmeler");
   }
@@ -110,7 +111,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
       setAssets((a) => a.filter((x) => x.id !== aid));
       if (form.logo_asset_id === aid) set("logo_asset_id", null);
     } catch (e) {
-      alert((e as Error).message);
+      notify((e as Error).message, "err");
     }
   }
 
@@ -323,7 +324,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
                     await api(`/api/businesses/${id}/analyze`, { method: "POST" });
                     setAssets((list) => list.map((a) => (a.kind !== "logo" && !a.description.trim() ? { ...a, analysis_status: "pending" } : a)));
                   } catch (e) {
-                    alert((e as Error).message);
+                    notify((e as Error).message, "err");
                   }
                 }}
               >

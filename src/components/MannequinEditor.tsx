@@ -1,4 +1,5 @@
 "use client";
+import { ask } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, fileUrl } from "./api";
@@ -50,7 +51,7 @@ export default function MannequinEditor({ id }: { id: number }) {
     setImages((l) => l.map((x) => (x.id === img.id ? { ...x, role: r } : x)));
   }
   async function removeImg(img: MannequinImage) {
-    if (!confirm("Bu görsel silinsin mi?")) return;
+    if (!(await ask("Bu görsel silinsin mi?", { danger: true }))) return;
     await api(`/api/mannequin-images/${img.id}`, { method: "DELETE" });
     setImages((l) => l.filter((x) => x.id !== img.id));
   }
@@ -77,7 +78,7 @@ export default function MannequinEditor({ id }: { id: number }) {
     }
   }
   async function remove() {
-    if (!m || !confirm(`"${m.name}" mankeni silinsin mi? Üretilmiş içerikler arşivde kalır.`)) return;
+    if (!m || !(await ask(`"${m.name}" mankeni silinsin mi? Üretilmiş içerikler arşivde kalır.`, { danger: true }))) return;
     await api(`/api/mannequins/${id}`, { method: "DELETE" });
     router.replace("/mankenler");
   }
