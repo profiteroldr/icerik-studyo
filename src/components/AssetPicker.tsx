@@ -1,5 +1,5 @@
 "use client";
-import { ask } from "./Dialogs";
+import { ask, notify } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Asset } from "./types";
@@ -55,6 +55,7 @@ export default function AssetPicker(props: {
       for (const f of Array.from(files)) form.append("files", f);
       const created = await api<Asset[]>(`/api/businesses/${props.businessId}/assets`, { form });
       props.onUploaded(created);
+      notify(created.length > 1 ? `${created.length} görsel yüklendi.` : "Görsel yüklendi.", "ok");
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -69,6 +70,7 @@ export default function AssetPicker(props: {
       const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { description: desc } });
       props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
       setEditing(null);
+      notify("Görsel tanımı kaydedildi.", "ok");
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -152,6 +154,7 @@ export default function AssetPicker(props: {
                     onChange={async (e) => {
                       const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { product_type: e.target.value } });
                       props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
+                      notify("Ürün tipi kaydedildi.", "ok");
                     }}
                   >
                     <option value="">Belirtilmemiş</option>
@@ -166,6 +169,7 @@ export default function AssetPicker(props: {
                     onChange={async (e) => {
                       const a = await api<Asset>(`/api/assets/${current.id}`, { method: "PATCH", body: { wear_mode: e.target.value } });
                       props.onAssetsChange?.(props.assets.map((x) => (x.id === a.id ? a : x)));
+                      notify("Varsayılan kullanım kaydedildi.", "ok");
                     }}
                   >
                     <option value="auto">Otomatik (yapay zekâ seçsin)</option>
@@ -184,6 +188,7 @@ export default function AssetPicker(props: {
                   onClick={async () => {
                     if (!(await ask("Bu görsel ürünlerden kaldırılıp Kalıplar'a taşınsın mı? Kumaşları bu kesimle gösterebilirsin.", { okLabel: "Kalıba dönüştür" }))) return;
                     await api(`/api/assets/${current.id}/to-pattern`, { method: "POST" });
+                    notify("Görsel Kalıplar'a taşındı.", "ok");
                     props.onAssetsChange?.(props.assets.filter((x) => x.id !== current.id));
                     setEditing(null);
                   }}

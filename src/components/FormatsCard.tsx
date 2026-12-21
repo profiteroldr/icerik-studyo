@@ -77,6 +77,7 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
     await api(`/api/formats/${f.id}`, { method: "DELETE" });
     setList((l) => l.filter((x) => x.id !== f.id));
     if (edit?.id === f.id) setEdit(null);
+    notify("Format silindi.", "ok");
   }
 
   return (

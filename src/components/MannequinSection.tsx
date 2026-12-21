@@ -81,10 +81,12 @@ export default function MannequinSection({
     delete pt[String(a.id)];
     setStyling({ ...styling, wear, patterns: pt });
     onAssetChange(updated);
+    notify("Bu kumaşın varsayılan kalıbı kaydedildi.", "ok");
   }
 
   async function setType(a: Asset, t: string) {
     const updated = await api<Asset>(`/api/assets/${a.id}`, { method: "PATCH", body: { product_type: t } });
+    notify("Ürün tipi kaydedildi.", "ok");
     const wear = { ...(styling.wear ?? {}) };
     delete wear[String(a.id)];
     setStyling({ ...styling, wear });

@@ -1,5 +1,5 @@
 "use client";
-import { ask } from "./Dialogs";
+import { ask, notify } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, fileUrl } from "./api";
@@ -23,7 +23,7 @@ export default function MannequinEditor({ id }: { id: number }) {
         const used = new Set((r.images ?? []).map((i) => i.role));
         setRole(MANNEQUIN_ROLES.find((x) => !used.has(x.id))?.id ?? "other");
       })
-      .catch((e) => setMsg({ t: "err", m: e.message }));
+      .catch((e) => notify(e.message, "err"));
   }, [id]);
 
   async function upload(files: FileList | null) {
@@ -39,7 +39,7 @@ export default function MannequinEditor({ id }: { id: number }) {
       const used = new Set(list.map((i) => i.role));
       setRole(MANNEQUIN_ROLES.find((x) => !used.has(x.id))?.id ?? "other");
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     } finally {
       setBusy(false);
       if (input.current) input.current.value = "";
@@ -48,11 +48,13 @@ export default function MannequinEditor({ id }: { id: number }) {
 
   async function setImgRole(img: MannequinImage, r: string) {
     await api(`/api/mannequin-images/${img.id}`, { method: "PATCH", body: { role: r } });
+    notify("Görsel rolü kaydedildi.", "ok");
     setImages((l) => l.map((x) => (x.id === img.id ? { ...x, role: r } : x)));
   }
   async function removeImg(img: MannequinImage) {
     if (!(await ask("Bu görsel silinsin mi?", { danger: true }))) return;
     await api(`/api/mannequin-images/${img.id}`, { method: "DELETE" });
+    notify("Görsel silindi.", "ok");
     setImages((l) => l.filter((x) => x.id !== img.id));
   }
   async function analyze() {
@@ -61,9 +63,9 @@ export default function MannequinEditor({ id }: { id: number }) {
     try {
       const r = await api<{ description: string }>(`/api/mannequins/${id}/analyze`, { method: "POST" });
       setM((x) => (x ? { ...x, description: r.description } : x));
-      setMsg({ t: "ok", m: "Görünüm tanımı çıkarıldı. İstersen düzenleyip Kaydet'e bas." });
+      notify("Görünüm tanımı çıkarıldı. İstersen düzenleyip Kaydet'e bas.", "ok");
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     } finally {
       setBusy(false);
     }
@@ -72,14 +74,15 @@ export default function MannequinEditor({ id }: { id: number }) {
     if (!m) return;
     try {
       await api(`/api/mannequins/${id}`, { method: "PUT", body: { name: m.name, description: m.description, notes: m.notes } });
-      setMsg({ t: "ok", m: "Kaydedildi." });
+      notify("Manken kaydedildi.", "ok");
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     }
   }
   async function remove() {
     if (!m || !(await ask(`"${m.name}" mankeni silinsin mi? Üretilmiş içerikler arşivde kalır.`, { danger: true }))) return;
     await api(`/api/mannequins/${id}`, { method: "DELETE" });
+    notify("Manken silindi.", "ok");
     router.replace("/mankenler");
   }
 

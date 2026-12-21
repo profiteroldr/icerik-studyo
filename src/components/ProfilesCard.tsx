@@ -1,5 +1,5 @@
 "use client";
-import { ask } from "./Dialogs";
+import { ask, notify } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import ModelPicker from "./ModelPicker";
@@ -25,7 +25,7 @@ export default function ProfilesCard({ providers, onChanged }: { providers: Prov
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
 
   const load = useCallback(() => {
-    api<Profile[]>("/api/profiles").then(setProfiles).catch((e) => setMsg({ t: "err", m: e.message }));
+    api<Profile[]>("/api/profiles").then(setProfiles).catch((e) => notify(e.message, "err"));
   }, []);
   useEffect(load, [load]);
 
@@ -67,17 +67,18 @@ export default function ProfilesCard({ providers, onChanged }: { providers: Prov
       if (draft.id) await api(`/api/profiles/${draft.id}`, { method: "PUT", body: draft });
       else await api("/api/profiles", { body: draft });
       setDraft(null);
-      setMsg({ t: "ok", m: "Profil kaydedildi." });
+      notify("Profil kaydedildi.", "ok");
       load();
       onChanged?.();
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     }
   }
 
   async function makeDefault(id: number) {
     await api(`/api/profiles/${id}`, { method: "PATCH", body: {} });
     load();
+    notify("Varsayılan profil değiştirildi.", "ok");
   }
 
   async function remove(p: Profile) {
@@ -85,6 +86,7 @@ export default function ProfilesCard({ providers, onChanged }: { providers: Prov
     await api(`/api/profiles/${p.id}`, { method: "DELETE" });
     if (draft?.id === p.id) setDraft(null);
     load();
+    notify("Profil silindi.", "ok");
   }
 
   return (

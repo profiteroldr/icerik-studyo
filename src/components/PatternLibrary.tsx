@@ -1,5 +1,5 @@
 "use client";
-import { ask } from "./Dialogs";
+import { ask, notify } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import type { Pattern } from "./types";
@@ -13,7 +13,7 @@ export default function PatternLibrary() {
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  const load = () => api<Pattern[]>("/api/patterns").then(setList).catch((e) => setMsg({ t: "err", m: e.message }));
+  const load = () => api<Pattern[]>("/api/patterns").then(setList).catch((e) => notify(e.message, "err"));
   useEffect(() => {
     load();
   }, []);
@@ -23,9 +23,9 @@ export default function PatternLibrary() {
     setMsg(null);
     try {
       await fn();
-      if (ok) setMsg({ t: "ok", m: ok });
+      if (ok) notify(ok, "ok");
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     } finally {
       setBusy("");
     }
@@ -51,7 +51,7 @@ export default function PatternLibrary() {
       const p = await api<Pattern>(`/api/patterns/${edit.id}`, { method: "PUT", body: { name: edit.name, category: edit.category, description: edit.description } });
       setEdit(p);
       await load();
-    }, "Kaydedildi.");
+    }, "Kalıp kaydedildi.");
 
   const analyze = () =>
     edit &&
@@ -67,7 +67,7 @@ export default function PatternLibrary() {
       await api(`/api/patterns/${p.id}`, { method: "DELETE" });
       if (edit?.id === p.id) setEdit(null);
       await load();
-    });
+    }, "Kalıp silindi.");
 
   const groups = PATTERN_CATEGORIES.map((c) => ({ c, items: list.filter((p) => p.category === c.id) })).filter((g) => g.items.length);
 

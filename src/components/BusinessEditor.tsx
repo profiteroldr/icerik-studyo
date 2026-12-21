@@ -70,7 +70,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
         setAssets(a);
         setLoaded(true);
       })
-      .catch((e) => setMsg({ t: "err", m: e.message }));
+      .catch((e) => notify(e.message, "err"));
   }, [id]);
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setForm((f) => ({ ...f, [k]: v }));
@@ -85,9 +85,9 @@ export default function BusinessEditor({ id }: { id: number | null }) {
         return;
       }
       await api(`/api/businesses/${id}`, { method: "PUT", body: form });
-      setMsg({ t: "ok", m: "Kaydedildi." });
+      notify("İşletme bilgileri kaydedildi.", "ok");
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     } finally {
       setBusy(false);
     }
@@ -96,18 +96,22 @@ export default function BusinessEditor({ id }: { id: number | null }) {
   async function remove() {
     if (!(await ask(`"${form.name}" ve tüm görselleri/içerikleri kalıcı olarak silinsin mi?`, { danger: true }))) return;
     await api(`/api/businesses/${id}`, { method: "DELETE" });
+    notify("İşletme silindi.", "ok");
     router.replace("/isletmeler");
   }
 
   async function setDefaultLogo(aid: number) {
     set("logo_asset_id", aid);
-    await api(`/api/businesses/${id}`, { method: "PUT", body: { logo_asset_id: aid } }).catch(() => {});
+    await api(`/api/businesses/${id}`, { method: "PUT", body: { logo_asset_id: aid } })
+      .then(() => notify("Varsayılan logo değiştirildi.", "ok"))
+      .catch((e) => notify((e as Error).message, "err"));
   }
 
   async function deleteAsset(aid: number) {
     try {
       await api(`/api/assets/${aid}`, { method: "DELETE" });
       setAssets((a) => a.filter((x) => x.id !== aid));
+      notify("Görsel silindi.", "ok");
       if (form.logo_asset_id === aid) set("logo_asset_id", null);
     } catch (e) {
       notify((e as Error).message, "err");
@@ -211,6 +215,7 @@ export default function BusinessEditor({ id }: { id: number | null }) {
               onClick={async () => {
                 await api(`/api/businesses/${id}`, { method: "PUT", body: { defaults: {} } });
                 set("defaults", {});
+                notify("Varsayılan üretim ayarları temizlendi.", "ok");
               }}
             >
               Temizle
@@ -237,9 +242,9 @@ export default function BusinessEditor({ id }: { id: number | null }) {
                 try {
                   const r = await api<{ style_summary: string }>(`/api/businesses/${id}/style`, { method: "POST" });
                   set("style_summary", r.style_summary);
-                  setMsg({ t: "ok", m: "Stil özeti çıkarıldı. İstersen düzenleyip Kaydet'e bas." });
+                  notify("Stil özeti çıkarıldı. İstersen düzenleyip Kaydet'e bas.", "ok");
                 } catch (e) {
-                  setMsg({ t: "err", m: (e as Error).message });
+                  notify((e as Error).message, "err");
                 } finally {
                   setStyleBusy(false);
                 }

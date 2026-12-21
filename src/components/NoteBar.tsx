@@ -1,5 +1,5 @@
 "use client";
-import { ask } from "./Dialogs";
+import { ask, notify } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import type { Note } from "./types";
@@ -35,6 +35,7 @@ export default function NoteBar({ businessId, note, setNote }: { businessId: num
       setSaving(false);
       setTitle("");
       load();
+      notify("Not kaydedildi.", "ok");
     } catch (e) {
       setErr((e as Error).message);
     }
@@ -46,6 +47,7 @@ export default function NoteBar({ businessId, note, setNote }: { businessId: num
     await api(`/api/notes/${n.id}`, { method: "DELETE" });
     setPicked("");
     load();
+    notify("Not silindi.", "ok");
   }
 
   return (

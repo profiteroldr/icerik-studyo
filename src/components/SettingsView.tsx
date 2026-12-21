@@ -1,5 +1,5 @@
 "use client";
-import { ask } from "./Dialogs";
+import { ask, notify } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import ProfilesCard from "./ProfilesCard";
@@ -39,10 +39,10 @@ function Providers({ providers, reload }: { providers: Provider[]; reload: () =>
       setName("");
       setBaseUrl("");
       setKey("");
-      setMsg({ t: "ok", m: "Sağlayıcı eklendi." });
+      notify("Sağlayıcı eklendi.", "ok");
       reload();
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     }
   }
   async function test(id: number) {
@@ -56,7 +56,8 @@ function Providers({ providers, reload }: { providers: Provider[]; reload: () =>
       setEditing(null);
       setNewKey("");
       reload();
-      setRowMsg((m) => ({ ...m, [id]: { t: "ok", m: "Anahtar güncellendi." } }));
+      setRowMsg((m) => ({ ...m, [id]: null }));
+      notify("Anahtar güncellendi.", "ok");
     } catch (e) {
       setRowMsg((m) => ({ ...m, [id]: { t: "err", m: (e as Error).message } }));
     }
@@ -64,6 +65,7 @@ function Providers({ providers, reload }: { providers: Provider[]; reload: () =>
   async function remove(id: number) {
     if (!(await ask("Sağlayıcı ve kayıtlı anahtarı silinsin mi?", { danger: true }))) return;
     await api(`/api/providers/${id}`, { method: "DELETE" });
+    notify("Sağlayıcı silindi.", "ok");
     reload();
   }
 
@@ -144,10 +146,10 @@ function GenSettingsCard({ settings, reload }: { settings: Settings; reload: () 
   async function save() {
     try {
       await api("/api/settings", { method: "PUT", body: { gen: g } });
-      setMsg({ t: "ok", m: "Üretim ayarları kaydedildi." });
+      notify("Üretim ayarları kaydedildi.", "ok");
       reload();
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     }
   }
   return (
@@ -205,10 +207,10 @@ function Prompts({ settings, reload }: { settings: Settings; reload: () => void 
   async function save() {
     try {
       await api("/api/settings", { method: "PUT", body: { prompts: { system, types } } });
-      setMsg({ t: "ok", m: "Şablonlar kaydedildi." });
+      notify("Şablonlar kaydedildi.", "ok");
       reload();
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     }
   }
   return (
@@ -257,9 +259,9 @@ function Account() {
       await api("/api/auth/password", { body: { username: username || undefined, current, next } });
       setCurrent("");
       setNext("");
-      setMsg({ t: "ok", m: "Hesap bilgileri güncellendi." });
+      notify("Hesap bilgileri güncellendi.", "ok");
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     }
   }
   return (
@@ -290,10 +292,10 @@ function Backup() {
       const form = new FormData();
       form.set("file", file);
       await api("/api/backup/restore", { form });
-      setMsg({ t: "ok", m: "Yedek geri yüklendi. Yeniden giriş yapmanız gerekebilir." });
+      notify("Yedek geri yüklendi. Yeniden giriş yapmanız gerekebilir.", "ok");
       setTimeout(() => (window.location.href = "/"), 1500);
     } catch (e) {
-      setMsg({ t: "err", m: (e as Error).message });
+      notify((e as Error).message, "err");
     } finally {
       setBusy(false);
     }

@@ -239,6 +239,7 @@ export default function JobResult({
       ta.remove();
     }
     setCopied(true);
+    notify("Açıklama ve hashtagler kopyalandı.", "ok");
     setTimeout(() => setCopied(false), 1500);
   }
 
@@ -246,6 +247,7 @@ export default function JobResult({
     if (!(await ask("Bu içerik arşivden silinsin mi?", { danger: true }))) return;
     try {
       await api(`/api/jobs/${job!.id}`, { method: "DELETE" });
+      notify("İçerik silindi.", "ok");
       onDeleted?.();
     } catch (e) {
       notify((e as Error).message, "err");

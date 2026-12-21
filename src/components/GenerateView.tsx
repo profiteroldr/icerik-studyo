@@ -262,9 +262,9 @@ export default function GenerateView() {
           },
         },
       });
-      setDefMsg(`Bu ayarlar "${biz.name}" için varsayılan olarak kaydedildi.`);
+      notify(`Bu ayarlar "${biz.name}" için varsayılan olarak kaydedildi.`, "ok");
     } catch (e) {
-      setDefMsg((e as Error).message);
+      notify((e as Error).message, "err");
     }
   }
 

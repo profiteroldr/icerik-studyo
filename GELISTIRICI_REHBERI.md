@@ -86,7 +86,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 - Her rota `route(async (req, ctx) => …)` sarmalayıcısını kullanır (`lib/http.ts`). Hata için `throw new HttpError(status, "Türkçe mesaj")`, yanıt için `json(x)`, kimlik numarası için `intParam(...)` kullanılır.
 - Dinamik parametreler: `type Ctx = { params: Promise<{ id: string }> }` ve `(await params).id`.
 - Kullanıcıya görünen tüm metinler Türkçedir. Görsel modeline giden istemler İngilizcedir.
-- **Tarayıcının `alert` / `confirm` / `prompt` pencereleri ASLA kullanılmaz.** Yerine `components/Dialogs.tsx`: `await ask(mesaj, { danger, okLabel })` (onay), `await askText(mesaj, { title, value })` (metin girişi), `notify(mesaj, "ok" | "err" | "info")` (sağ altta bildirim). `DialogHost` panel layout'unda bir kez bağlıdır.
+- **Tarayıcının `alert` / `confirm` / `prompt` pencereleri ASLA kullanılmaz.** Yerine `components/Dialogs.tsx`: `await ask(mesaj, { danger, okLabel })` (onay), `await askText(mesaj, { title, value })` (metin girişi), `notify(mesaj, "ok" | "err" | "info")` (sağ altta bildirim). **Kaydet / sil / yükle gibi her kullanıcı eyleminin sonucu `notify` ile bildirilir** (başarı "ok", hata "err"); sayfa içi kalıcı mesaj kutusu yalnızca bilgi ve uyarı notları için kullanılır. `DialogHost` panel layout'unda bir kez bağlıdır.
 
 ---
 
