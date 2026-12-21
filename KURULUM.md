@@ -92,6 +92,19 @@ git push -u origin main
 
 Koddaki değişikliği GitHub’a gönder (`git push`). Coolify’da otomatik dağıtım açıksa kendiliğinden, değilse **Redeploy** ile güncellenir. `/data` hacmi korunduğu için veriler kaybolmaz.
 
+**Yeni sürümü aynı depoya koyuyorsan:** yeni ZIP'i eskisinin üzerine kopyalama — eski sürümde olup yenide silinmiş dosyalar depoda kalır ve derleme hata verir (ör. `src/lib/formats.ts ... has no exported member`). Önce `.git` klasörü hariç depodaki her şeyi sil, sonra yeni sürümün dosyalarını koy:
+
+```bash
+cd icerik-studyo                      # depo klasörün
+git rm -r -q .                        # .git hariç tüm dosyaları kaldır
+# yeni ZIP'in içindeki (icerik-uretim-vN klasörünün içindeki) her şeyi buraya kopyala
+git add -A
+git commit -m "vN"
+git push
+```
+
+GitHub Desktop kullanıyorsan: depo klasöründe `.git` dışındaki her şeyi sil, yeni dosyaları kopyala; silinen dosyalar "Changes" listesinde kırmızı görünür, hepsini commit'le.
+
 ---
 
 ## 6. Yedekleme

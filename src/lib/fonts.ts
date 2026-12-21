@@ -25,5 +25,5 @@ export function fontSet(id: string | null | undefined): FontSet {
 }
 
 export function fontPath(file: string) {
-  return path.join(FONTS_DIR, file);
+  return path.join(/*turbopackIgnore: true*/ FONTS_DIR, file);
 }

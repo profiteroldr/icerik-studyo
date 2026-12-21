@@ -1,4 +1,5 @@
 "use client";
+import { notify } from "./Dialogs";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, fileUrl } from "./api";
@@ -56,6 +57,19 @@ export default function MannequinSection({
     setStyling({ ...styling, patterns: pt });
   };
   /** Save "fabric_pattern + this pattern" as the product's default so it is preselected next time. */
+  /** Undo "varsayılan yap": the fabric goes back to "Otomatik" and has no default pattern. This content keeps the current choice. */
+  async function clearDefault(a: Asset) {
+    const keepPattern = patternIdOf(a);
+    const updated = await api<Asset>(`/api/assets/${a.id}`, { method: "PATCH", body: { wear_mode: "auto", default_pattern_id: null } });
+    setStyling({
+      ...styling,
+      wear: { ...(styling.wear ?? {}), [String(a.id)]: "fabric_pattern" },
+      patterns: keepPattern ? { ...(styling.patterns ?? {}), [String(a.id)]: keepPattern } : styling.patterns,
+    });
+    onAssetChange(updated);
+    notify("Varsayılan kalıp kaldırıldı. Bu kumaş artık “Otomatik” başlar.", "ok");
+  }
+
   async function makeDefault(a: Asset) {
     const pid = patternIdOf(a);
     if (!pid) return;
@@ -221,7 +235,12 @@ export default function MannequinSection({
                           {patternOf(a) && (a.wear_mode !== "fabric_pattern" || a.default_pattern_id !== patternIdOf(a)) && (
                             <button type="button" className="btn small" onClick={() => makeDefault(a)}>Bu kumaşın varsayılanı yap</button>
                           )}
-                          {patternOf(a) && a.wear_mode === "fabric_pattern" && a.default_pattern_id === patternIdOf(a) && <span className="muted small">✓ Varsayılan kalıp</span>}
+                          {patternOf(a) && a.wear_mode === "fabric_pattern" && a.default_pattern_id === patternIdOf(a) && (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+                              <span className="muted small">✓ Varsayılan kalıp</span>
+                              <button type="button" className="btn small" onClick={() => clearDefault(a)}>Varsayılanı kaldır</button>
+                            </div>
+                          )}
                         </div>
                       </>
                     )}
