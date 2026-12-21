@@ -37,6 +37,7 @@ export const PUT = route(async (req) => {
     if ("qc" in g) setSetting("gen.qc", g.qc ? "1" : "0");
     if ("enhance" in g) setSetting("gen.enhance", g.enhance ? "1" : "0");
     if ("styleImage" in g) setSetting("gen.styleImage", g.styleImage ? "1" : "0");
+    if ("formatRetry" in g) setSetting("gen.formatRetry", g.formatRetry ? "1" : "0");
   }
   if (b.prompts) {
     const p = b.prompts;

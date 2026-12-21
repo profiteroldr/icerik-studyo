@@ -88,6 +88,9 @@ const server = http.createServer(async (req, res) => {
     if (typeof sys === "string" && sys.includes("tarif eden")) {
       return send(200, { choices: [{ message: { content: "Bej renkli keten kumaş topu; mat, doğal dokulu ve ince dokumalı yüzey." } }], usage: { cost: 0.0004, prompt_tokens: 1060, completion_tokens: 336 } });
     }
+    if (typeof sys === "string" && sys.includes("FORMATI olarak")) {
+      return send(200, { choices: [{ message: { content: JSON.stringify({ name: "İndirim kartı", content_type: "kampanya", composition: "studio", text_position: "ust", summary_tr: "Ürün ortada büyük, açık bej düz fon ve yumuşak gölge. Üstte 3-4 kelimelik BÜYÜK HARF başlık, altında tek satır fayda, altta yuvarlak köşeli CTA düğmesi. Sol üstte kırmızı indirim rozeti. Sade ve premium.", summary_en: "Product centered and large on a plain light beige backdrop with a soft shadow; generous empty space in the top third; premium minimal look." }) } }], usage: { cost: 0.0019, prompt_tokens: 1500, completion_tokens: 260 } });
+    }
     if (typeof sys === "string" && sys.includes("modelist")) {
       return send(200, { choices: [{ message: { content: "Yüksek bel, midi boy, pileli A kesim etek; düz bel bandı." } }], usage: { cost: 0.0004, prompt_tokens: 900, completion_tokens: 30 } });
     }

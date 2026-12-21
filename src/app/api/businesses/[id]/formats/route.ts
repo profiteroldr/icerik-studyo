@@ -1,13 +1,12 @@
 import { getDb } from "@/lib/db";
 import { HttpError, intParam, json, route } from "@/lib/http";
-import { getBusiness, getFormat, listFormats } from "@/lib/repo";
-import { cleanFidelity, cleanFormatSettings } from "@/lib/formats";
+import { getBusiness, listFormats } from "@/lib/repo";
+import { saveUpload } from "@/lib/storage";
+import { CONTENT_TYPES, nearestAspect } from "@/lib/content";
+import { analyzeFormatsLater } from "@/lib/formatAnalysis";
 
 type Ctx = { params: Promise<{ id: string }> };
-
-function exampleOkFor(businessId: number) {
-  return (eid: number) => !!getDb().prepare("SELECT 1 FROM type_examples WHERE id = ? AND business_id = ?").get(eid, businessId);
-}
+const MAX_FORMATS = 30;
 
 export const GET = route<Ctx>(async (_req, { params }) => {
   const id = intParam((await params).id);
@@ -15,26 +14,25 @@ export const GET = route<Ctx>(async (_req, { params }) => {
   return json(listFormats(id));
 });
 
-/** Create a format from the current form settings. Same name → overwrite that format's settings. */
+/** Upload example posts – each becomes a format and is analyzed once in the background. */
 export const POST = route<Ctx>(async (req, { params }) => {
   const id = intParam((await params).id);
   if (!getBusiness(id)) throw new HttpError(404, "İşletme bulunamadı.");
-  const b = (await req.json()) as { name?: string; settings?: unknown };
-  const name = String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
-  if (!name) throw new HttpError(400, "Format adı girin.");
-  const settings = cleanFormatSettings(b.settings, id, exampleOkFor(id));
+  const form = await req.formData();
+  const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
+  if (!files.length) throw new HttpError(400, "Dosya seçilmedi.");
+  if (listFormats(id).length + files.length > MAX_FORMATS) throw new HttpError(400, `Bir işletmeye en fazla ${MAX_FORMATS} format eklenebilir.`);
   const db = getDb();
-  const existing = db.prepare("SELECT id FROM formats WHERE business_id = ? AND name = ? COLLATE NOCASE").get(id, name) as { id: number } | undefined;
-  if (existing) {
-    const prev = getFormat(existing.id)!;
-    // keep the chosen strict example if the new settings don't name one
-    if (!settings.example_id) settings.example_id = prev.settings.example_id ?? null;
-    db.prepare("UPDATE formats SET settings = ?, updated_at = datetime('now') WHERE id = ?").run(JSON.stringify(settings), existing.id);
-    return json({ ...getFormat(existing.id), updated: true });
+  const ids: number[] = [];
+  let n = listFormats(id).length;
+  for (const f of files) {
+    const saved = await saveUpload(Buffer.from(await f.arrayBuffer()), "format", false);
+    n += 1;
+    const info = db
+      .prepare("INSERT INTO formats (business_id, name, file, width, height, content_type, aspect, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')")
+      .run(id, `Format ${n}`, saved.file, saved.width, saved.height, CONTENT_TYPES[0].id, nearestAspect(saved.width, saved.height));
+    ids.push(Number(info.lastInsertRowid));
   }
-  const info = db
-    .prepare("INSERT INTO formats (business_id, name, settings, text_rules, fidelity) VALUES (?, ?, ?, '{}', ?)")
-    .run(id, name, JSON.stringify(settings), cleanFidelity("guided"));
-  return json({ ...getFormat(Number(info.lastInsertRowid)), updated: false });
+  analyzeFormatsLater(ids);
+  return json(listFormats(id));
 });
-

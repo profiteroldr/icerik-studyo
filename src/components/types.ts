@@ -131,11 +131,14 @@ export type Format = {
   id: number;
   business_id: number;
   name: string;
-  settings: {
-    content_type: string; aspect: string; composition: string; text_mode: string; text_position: string; logo_mode: string; contact_mode: string;
-    extras: { ribbon?: string; frame?: boolean }; mannequin_id: number | null; styling: Styling; extra_story: boolean; example_id: number | null;
-  };
-  text_rules: TextRules;
-  fidelity: string;
-  strict_retry: number;
+  file: string;
+  width: number;
+  height: number;
+  content_type: string;
+  aspect: string;
+  composition: string;
+  text_position: string;
+  summary: string;
+  summary_en: string;
+  status: string;
 };

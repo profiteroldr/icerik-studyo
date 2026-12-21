@@ -74,6 +74,7 @@ export type GenSettings = {
   qc: boolean;
   enhance: boolean;
   styleImage: boolean;
+  formatRetry: boolean;
 };
 
 export function getGenSettings(): GenSettings {
@@ -84,5 +85,6 @@ export function getGenSettings(): GenSettings {
     qc: getSetting("gen.qc") !== "0",
     enhance: getSetting("gen.enhance") !== "0",
     styleImage: getSetting("gen.styleImage") !== "0",
+    formatRetry: getSetting("gen.formatRetry") !== "0",
   };
 }

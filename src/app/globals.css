@@ -304,3 +304,17 @@ input.warn { border-color: #d97706; }
 .usedrawer button:hover { border-color: var(--accent); }
 .usedrawer button.on { border-color: var(--accent); background: var(--accent-soft); outline: 1px solid var(--accent); }
 .usebtns button { height: 40px; }
+
+/* v13 formats */
+.fmtgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.fmtitem { border: 1px solid var(--line); border-radius: 10px; padding: 6px; background: #fafbfc; cursor: pointer; display: flex; flex-direction: column; gap: 4px; }
+.fmtitem:hover { border-color: var(--line-strong); }
+.fmtitem.sel { border-color: var(--accent); outline: 1px solid var(--accent); }
+.fmtitem img { width: 100%; aspect-ratio: 4/5; object-fit: cover; border-radius: 6px; background: #fff; }
+.fmtedit { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #fff; }
+.fmtpick { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.fmtpick button { flex: 0 0 auto; width: 104px; font: inherit; font-size: 12.5px; border: 1px solid var(--line-strong); background: #fff; border-radius: 10px; padding: 5px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; align-items: stretch; text-align: left; }
+.fmtpick button img, .fmtpick button .none { width: 100%; height: 118px; object-fit: cover; border-radius: 6px; background: #f1f2f5; display: grid; place-items: center; color: var(--muted); font-size: 22px; }
+.fmtpick button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fmtpick button.on { border-color: var(--accent); background: var(--accent-soft); outline: 2px solid var(--accent); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; width: 100%; font: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; }

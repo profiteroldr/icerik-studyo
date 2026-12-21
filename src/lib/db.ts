@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { guessProductType, LEGACY_WEAR } from "./content";
+import { CONTENT_TYPES, guessProductType, LEGACY_WEAR, nearestAspect } from "./content";
 import { DB_PATH, ensureDirs } from "./paths";
 
 type G = typeof globalThis & { __iuDb?: Database.Database | null };
@@ -300,6 +300,60 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
   ALTER TABLE jobs ADD COLUMN strict_retry INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE jobs ADD COLUMN strict_retries INTEGER NOT NULL DEFAULT 0;
   `,
+  // v13: a format IS an example post. Old setting-preset formats are dropped; type examples become formats.
+  (db: Database.Database) => {
+    db.exec(`
+      DROP TABLE formats;
+      CREATE TABLE formats (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        file TEXT NOT NULL,
+        width INTEGER NOT NULL DEFAULT 0,
+        height INTEGER NOT NULL DEFAULT 0,
+        content_type TEXT NOT NULL DEFAULT 'tanitim',
+        aspect TEXT NOT NULL DEFAULT '3:4',
+        composition TEXT NOT NULL DEFAULT 'auto',
+        text_position TEXT NOT NULL DEFAULT 'ust',
+        summary TEXT NOT NULL DEFAULT '',
+        summary_en TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      UPDATE jobs SET format_id = NULL WHERE format_id IS NOT NULL;
+    `);
+    const ex = db
+      .prepare(
+        `SELECT e.business_id, e.content_type, e.file, e.width, e.height, g.guide, g.guide_en, g.text_position, g.composition
+         FROM type_examples e LEFT JOIN type_guides g ON g.business_id = e.business_id AND g.content_type = e.content_type
+         ORDER BY e.business_id, e.content_type, e.id`
+      )
+      .all() as { business_id: number; content_type: string; file: string; width: number; height: number; guide: string | null; guide_en: string | null; text_position: string | null; composition: string | null }[];
+    const ins = db.prepare(
+      "INSERT INTO formats (business_id, name, file, width, height, content_type, aspect, composition, text_position, summary, summary_en, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    );
+    const n = new Map<string, number>();
+    for (const e of ex) {
+      const k = `${e.business_id}:${e.content_type}`;
+      n.set(k, (n.get(k) ?? 0) + 1);
+      const label = CONTENT_TYPES.find((c) => c.id === e.content_type)?.label.split(" /")[0] ?? "Format";
+      ins.run(
+        e.business_id,
+        `${label} ${n.get(k)}`,
+        e.file,
+        e.width,
+        e.height,
+        e.content_type,
+        nearestAspect(e.width, e.height),
+        e.composition || "auto",
+        e.text_position || "ust",
+        e.guide ?? "",
+        e.guide_en ?? "",
+        e.guide ? "done" : ""
+      );
+    }
+    db.exec("DELETE FROM type_examples; DELETE FROM type_guides;");
+  },
 ];
 
 function migrate(db: Database.Database) {

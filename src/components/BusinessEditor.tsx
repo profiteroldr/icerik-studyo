@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "./api";
 import AssetPicker from "./AssetPicker";
-import TypeExamplesCard from "./TypeExamplesCard";
 import FormatsCard from "./FormatsCard";
 import ImportModal from "./ImportModal";
 import type { Asset, Business } from "./types";
@@ -259,8 +258,6 @@ export default function BusinessEditor({ id }: { id: number | null }) {
       )}
 
       {id !== null && <FormatsCard businessId={id} />}
-
-      {id !== null && <TypeExamplesCard businessId={id} />}
 
       <div className="card stack">
         <h2>Yazı tipi</h2>

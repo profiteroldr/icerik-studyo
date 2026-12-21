@@ -39,6 +39,7 @@ const KIND_LABEL: Record<string, string> = {
   mannequin: "Manken analizi",
   type_guide: "Tür rehberi analizi",
   pattern: "Kalıp analizi",
+  format: "Format analizi",
   eski: "v7 öncesi kayıt",
 };
 

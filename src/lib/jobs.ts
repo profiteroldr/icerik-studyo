@@ -6,7 +6,7 @@ import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } 
 import { chatText, generateImage, getProvider } from "./providers";
 import { deleteDataFile, readDataFile, saveOutput, toDataUrl } from "./storage";
 import { composeFinal, contactItems, cornersEn, OverlayText, planCorners } from "./overlay";
-import { Asset, Business, Extras, fileInUse, getAsset, getBusiness, getJob, fillProductType, getMannequin, getPattern, Pattern, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
+import { Asset, Business, Extras, fileInUse, getAsset, getBusiness, getJob, fillProductType, getFormat, getMannequin, getPattern, Pattern, Job, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
 
 export type NewJob = {
   business_id: number;
@@ -232,7 +232,8 @@ function staticSystem(b: Business, contentType: string, fidelity = "guided") {
   const prompts = getPrompts();
   const typePrompt = prompts.types[contentType as keyof typeof prompts.types] ?? "";
   const rules = dislikeRules(b);
-  const guide = fidelity === "free" ? "" : getTypeGuide(b.id, contentType)?.guide.trim();
+  void fidelity;
+  const guide = "";
   return `${prompts.system}
 
 İÇERİK TÜRÜ: ${contentTypeLabel(contentType)}
@@ -327,6 +328,16 @@ function resolveTemplate(t: string, job: Job): string {
 function templateRegex(t: string): RegExp {
   const parts = t.split(/\{[^}]+\}/).map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"));
   return new RegExp("^\\s*" + parts.join(".+?") + "\\s*$", "i");
+}
+
+/** The chosen format (an example post of this business) – the plan must follow its style. */
+function formatBlock(job: Job): string {
+  const f = getFormat(job.format_id);
+  if (!f) return "";
+  return `FORMAT (işletmenin örnek paylaşımı – bu içerik aynı düzen ve tarzda olacak; görsel modeline örnek görsel ayrıca gidecek):
+${f.summary || "Örnek paylaşımın düzenine ve tarzına birebir uy."}
+Başlık, alt metin, CTA ve açıklamayı bu formattaki tarz, uzunluk ve tonda yaz; image_prompt'ta örneğin düzenini (ürün yeri, kadraj, arka plan, ışık, renk) tarif et. Ürün, metinler ve kişiler yeni içeriğe ait olacak.
+(Formatta geçen yazı, fiyat ve rozet gibi öğeleri image_prompt'ta görsel modeline çizdirme; metinler ve grafik öğeler sistem kurallarına göre eklenir.)`;
 }
 
 /** Turkish rule lines for the plan prompt. */
@@ -630,6 +641,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
     `İLETİŞİM: ${contactLine}`,
     refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "REFERANS YOK: Tasarımı tamamen sen kurgula.",
     mannequinPlanLines(job, assets),
+    formatBlock(job),
     textRulesBlock(job),
     feedback,
     referenceBlock(job),
@@ -702,6 +714,7 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
           : "METİN: Görsel üstü metinleri görsel modeli yazacak; yerleşimi tarif et.",
       refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "",
       mannequinPlanLines(leader, assets),
+      formatBlock(leader),
       textRulesBlock(leader),
       feedbackBlock(b, leader.content_type),
       referenceBlock(leader),
@@ -815,8 +828,8 @@ function imagePrompt(
     });
     lines.push("");
   }
-  const guideEn = job.fidelity === "free" ? "" : getTypeGuide(job.business_id, job.content_type)?.guide_en.trim();
-  if (guideEn) lines.push(`Brand rules for this content type: ${guideEn}`);
+  const guideEn = getFormat(job.format_id)?.summary_en.trim();
+  if (guideEn) lines.push(`Format rules (from the brand's example post): ${guideEn}`);
   for (const r of dislikeRules(b).en) lines.push(r);
   const ex = job.extras ?? {};
   if (ex.price || ex.discount || ex.ribbon) {
@@ -935,14 +948,9 @@ async function runReviseImage(job: Job, b: Business): Promise<"done"> {
 
 /** Example post of this business for the job's content type, used as layout/style reference. */
 function typeExampleAsset(job: Job): Asset | null {
-  if (job.fidelity === "free") return null;
-  const ref = job.fidelity === "strict" && job.type_ref === "none" ? "auto" : job.type_ref ?? "auto";
-  if (ref === "none") return null;
-  const list = listTypeExamples(job.business_id, job.content_type);
-  if (!list.length) return null;
-  const chosen = ref === "auto" ? list[job.id % list.length] : list.find((e) => String(e.id) === ref) ?? null;
-  if (!chosen) return null;
-  return { ...(chosen as unknown as Asset), kind: "type_example", description: "", original_name: "" } as Asset;
+  const f = getFormat(job.format_id);
+  if (!f) return null;
+  return { ...(f as unknown as Asset), kind: "type_example", description: f.summary, original_name: f.name } as Asset;
 }
 
 function styleAsset(b: Business): Asset | null {

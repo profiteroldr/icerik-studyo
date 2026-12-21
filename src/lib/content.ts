@@ -34,6 +34,12 @@ export const ASPECTS = [
   { id: "9:16", label: "9:16 · Hikâye / Reels", w: 1080, h: 1920 },
 ] as const;
 export type Aspect = (typeof ASPECTS)[number]["id"];
+/** Closest supported aspect for an image size (used for uploaded formats). */
+export function nearestAspect(w: number, h: number): Aspect {
+  if (!w || !h) return "3:4";
+  const r = w / h;
+  return ASPECTS.reduce((best, a) => (Math.abs(a.w / a.h - r) < Math.abs(best.w / best.h - r) ? a : best), ASPECTS[0] as (typeof ASPECTS)[number]).id;
+}
 export const DEFAULT_ASPECT: Aspect = "3:4";
 
 export const PLACEMENT_MODES = [
@@ -482,12 +488,6 @@ export function cleanStyling(v: unknown): Styling {
 export const TYPE_EXAMPLE_MAX = 6;
 
 // ---------- v12: formats ----------
-
-export const FIDELITY = [
-  { id: "free", label: "Serbest", desc: "Yalnızca içerik türü talimatı uygulanır; tür rehberi ve örnek görsel kullanılmaz. En yaratıcı, en az tutarlı." },
-  { id: "guided", label: "Rehberli", desc: "İşletmenin tür rehberi plana eklenir, örneklerden biri görsel modeline yol gösterir (varsayılan)." },
-  { id: "strict", label: "Sıkı", desc: "Seçili örnek görsel her zaman gider; düzen, kadraj, ışık ve renk “birebir uy” talimatıyla istenir. Kalite kontrol düzeni denetler, uymazsa bir kez otomatik yeniden üretir." },
-] as const;
 
 export type TextRules = {
   headline_template?: string; // e.g. "{urun} – %{indirim} İndirim"

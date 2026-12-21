@@ -1,7 +1,7 @@
 # İçerik Üretim: Geliştirici / Yapay Zekâ Devir Rehberi
 
 > Bu dosya, projeyi devralacak bir geliştiricinin ya da yapay zekâ asistanının sistemi baştan sona anlayıp güvenle geliştirebilmesi için yazıldı.
-> Güncel sürüm: **v12** (depo adı `icerik-uretim-v12`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
+> Güncel sürüm: **v13** (depo adı `icerik-uretim-v13`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
 
 ---
 
@@ -18,7 +18,7 @@ Bir dijital pazarlama uzmanının (tek kullanıcı) müşteri işletmeleri için
   - Her stil türünden en fazla bir referans görsel gönderilir.
   - Yazı, logo, rozet gibi öğeleri sistem basar, yapay zekâya çizdirilmez.
 - **Yayın:** GitHub, ardından Coolify (Docker) ile `icerik.girisimcell.com.tr` adresinde. API anahtarları **arayüzden** girilir (Coolify ortam değişkeni değil).
-- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v12`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v12 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
+- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v13`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v13 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
 
 ---
 
@@ -54,10 +54,10 @@ src/
     GenerateView.tsx    # ana üretim ekranı (en büyük bileşen)
     JobResult.tsx       # sonuç/iş detayı: plan onayı, metin düzenleme, revize, QC, beğeni
     ArchiveView.tsx     # arşiv, toplu seçim/silme/ZIP
-    BusinessEditor.tsx  # işletme formu, kütüphane, stil, TypeExamplesCard
+    BusinessEditor.tsx  # işletme formu, kütüphane, stil, FormatsCard (örnek içerik = format)
     AssetPicker.tsx     # görsel kütüphanesi seçici + ürün düzenleme paneli
     MannequinSection.tsx# "Manken" ve "Ürün ve kombin" kutuları (iki ayrı card)
-    MannequinList/Editor, PatternLibrary, TypeExamplesCard, PlanPicker, NoteBar,
+    MannequinList/Editor, PatternLibrary, FormatsCard, PlanPicker, NoteBar,
     ExtrasFields (grafik öğeler), ImportModal (linkten ürün), SettingsView,
     ProfilesCard, ModelPicker, DataView (Veriler), Sidebar, AuthForm
     Dialogs.tsx         # uygulama içi onay/metin pencereleri + bildirimler (ask, askText, notify)
@@ -90,7 +90,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 
 ---
 
-## 4. Veri modeli (SQLite, `user_version = 13`)
+## 4. Veri modeli (SQLite, `user_version = 14`)
 
 | Tablo | Sütunlar (özet) | Not |
 |---|---|---|
@@ -101,13 +101,13 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 | `model_profiles` | id, name, text_provider_id, text_model, image_provider_id, image_model, is_default | Üretimde profil seçilir |
 | `businesses` | name, sector, description, phone, email, instagram, website, address, colors(JSON), tone, audience, avoid, logo_asset_id, logo_position, font, defaults(JSON), style_summary | `defaults`: içerik formundaki varsayılanlar (manken ve poz dahil) |
 | `assets` | business_id, kind(`product`/`logo`/`style`), file, original_name, width, height, description, base_description, analysis_status, warning, source_url, **product_type**, **wear_mode**, **default_pattern_id** | `model` türü v9'da kaldırıldı (mankenlere taşındı) |
-| `jobs` | business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids(JSON), plan(JSON), caption, hashtags(JSON), output_file, raw_file, error, cost, text_model, image_model, text_mode, text_position, rating, auto_approve, profile_id/name, composition, feedback_reasons, qc(JSON), series_id/index, extra_story, plan_source, ref_job_id, extras(JSON), mannequin_id, styling(JSON), type_ref, format_id, fidelity, text_rules(JSON), strict_retry, strict_retries | Her içerik bir iştir. Türev işler `parent_id` taşır |
+| `jobs` | business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids(JSON), plan(JSON), caption, hashtags(JSON), output_file, raw_file, error, cost, text_model, image_model, text_mode, text_position, rating, auto_approve, profile_id/name, composition, feedback_reasons, qc(JSON), series_id/index, extra_story, plan_source, ref_job_id, extras(JSON), mannequin_id, styling(JSON), type_ref (eski), format_id, fidelity (`strict` = format kullanıldı), text_rules (kullanılmıyor, `{}`), strict_retry, strict_retries | Her içerik bir iştir. Türev işler `parent_id` taşır |
 | `notes` | business_id, title, body | Kayıtlı notlar |
 | `usage_log` | business_id, job_id, kind, provider, model, tokens_in, tokens_out, cost, legacy | Veriler sayfası buradan hesaplanır |
 | `mannequins` / `mannequin_images` | name, description, notes / role(`full`,`turnaround`,`face`,`expressions`,`other`), file | **Ortak** (işletmeden bağımsız), en fazla 8 görsel |
-| `type_examples` / `type_guides` | business_id, content_type, file / guide(TR), guide_en, text_position, composition, example_count | İşletme × içerik türü örnekleri ve bunlardan çıkarılan rehber |
+| `type_examples` / `type_guides` | – | **v13'ten beri kullanılmıyor** (içerikleri formatlara taşındı, tablolar boş) |
 | `patterns` | name, category, description, file | **Ortak** kıyafet kalıpları (kesim şablonu) |
-| `formats` | business_id, name, settings(JSON: kilitli form ayarları + example_id), text_rules(JSON), fidelity(`free`/`guided`/`strict`), strict_retry | İşletmeye özel formatlar (v12) |
+| `formats` | business_id, name, file, width, height, content_type, aspect, composition, text_position, summary (TR), summary_en (EN), status (`pending`/`done`/`failed`) | **Format = işletmenin örnek paylaşımı** (v13). Yüklenince bir kez analiz edilir |
 
 **Dosyalar:** `DATA_DIR/uploads/*` ve `DATA_DIR/outputs/*`. Veritabanında göreli yol tutulur (`uploads/…`). Bir dosyayı silmeden önce **her zaman** `fileInUse(file)` kontrol edilir, çünkü aynı dosyayı birden çok tablo paylaşabilir (asset, manken, kalıp, örnek, iş çıktısı). Dosyalar istemciye `/api/files/<yol>` üzerinden sunulur; yalnızca `uploads/` ve `outputs/` altı açıktır.
 
@@ -130,13 +130,13 @@ createJob / createSeries
        auto_approve=false → status "awaiting" (kullanıcı planı düzenler → approveJob)
   └─ runImageStage  (görsel modeli)
        refs sırası: [manken görselleri (en fazla 4)] + ürünler + kalıplar + (logo: logo_mode=ai ise) + 1 stil referansı
-       stil referansı = tür örneği (type_ref) ?? işletme stil görseli
+       stil referansı = seçili formatın görseli (format_id) ?? işletme stil görseli
        imagePrompt(...) → İngilizce istem; "Image N" numaraları refs sırasıyla eşleşir (offset = manken görseli sayısı)
   └─ finalize → overlay.composeFinal (sığdır/kırp ya da bulanık dolgu, metin, logo, iletişim bandı, grafik öğeler)
   └─ afterImage → qualityCheck (metin modeli, görselli, şema "qc") + isteğe bağlı 9:16 deriveSize(internal=true)
 ```
 
-**Sistem istemi (`staticSystem`):** sırasıyla ana talimat + içerik türü talimatı + **işletmenin tür rehberi** (varsa; genel tür talimatıyla çelişirse rehber geçerli) + işletme bilgileri + `style_summary` + beğenmeme kuralları. Bu sıra önbelleğe uygun olsun diye sabit tutulur.
+**Sistem istemi (`staticSystem`):** sırasıyla ana talimat + içerik türü talimatı + işletme bilgileri + `style_summary` + beğenmeme kuralları. Bu sıra önbelleğe uygun olsun diye sabit tutulur. Format bilgisi işe özel olduğu için kullanıcı mesajında gider (`formatBlock`).
 
 **Kullanıcı mesajı:** ürün tanımları (görsel yerine metin; `gen.sendImages=1` ise görsel de gider), not, grafik öğe satırı, kompozisyon, beğenilen örnekler (feedbackBlock), arşivden alınan referans plan, manken ve ürün kullanım satırları (`mannequinPlanLines`).
 
@@ -161,16 +161,15 @@ createJob / createSeries
 |---|---|
 | Kimlik | `POST /api/auth/setup`, `login`, `logout`, `password` |
 | İşletme | `GET/POST /api/businesses`, `GET/PUT/DELETE /api/businesses/:id`, `POST …/analyze` (stil özeti), `POST …/style`, `POST …/assets` (multipart: kind, files), `POST …/import-url` + `…/import-url/save` |
-| Tür örnekleri | `GET/POST/PUT /api/businesses/:id/type-examples`, `POST …/type-examples/analyze {content_type}`, `DELETE /api/type-examples/:id` |
 | Görsel (asset) | `PATCH /api/assets/:id` (`description`, `product_type`, `wear_mode`, `default_pattern_id`), `DELETE`, `POST …/analyze`, `POST …/to-pattern` |
 | Üretim | `POST /api/generate`, `GET /api/jobs` (sayfalı), `GET/DELETE /api/jobs/:id`, `approve`, `replan`, `regenerate`, `revise`, `caption`, `retext`, `resize`, `rate`, `POST /api/jobs/bulk-delete`, `GET /api/plans`, `GET /api/export` (ZIP+CSV) |
 | Manken | `GET/POST /api/mannequins`, `GET/PUT/DELETE /api/mannequins/:id`, `POST …/images`, `POST …/analyze`, `PATCH/DELETE /api/mannequin-images/:id` |
 | Kalıp | `GET/POST /api/patterns`, `PUT/DELETE /api/patterns/:id`, `POST …/analyze` |
-| Format | `GET/POST /api/businesses/:id/formats` (POST aynı adla = ayarları güncelle), `GET/PUT/DELETE /api/formats/:id` (PUT: name, fidelity, strict_retry, example_id, text_rules, settings) |
+| Format | `GET/POST /api/businesses/:id/formats` (POST multipart `files` → her görsel bir format, arka planda analiz), `PUT/DELETE /api/formats/:id` (name, summary, content_type, aspect, composition, text_position), `POST /api/formats/:id/analyze` (yeniden incele) |
 | Ayar | `providers` (+`/models`, `/test`), `profiles`, `settings`, `notes`, `backup` (+`/restore`), `usage`, `stats` |
 | Diğer | `GET /api/files/[...path]`, `GET /api/fonts/:file`, `GET /api/health` |
 
-`POST /api/generate` gövdesi (önemli alanlar): `business_id, content_type, aspect, asset_ids[], note, logo_mode, contact_mode, text_mode(system|ai|none), text_position, composition, series_count, extra_story, extras{price,discount,ribbon…}, auto_approve, profile_id, plan_source, ref_job_id, mannequin_id, styling{pose,framing,expression,gaze,outfit,wear{assetId:use},patterns{assetId:patternId}}, type_ref(auto|none|<id>), format_id`. `format_id` verilirse sunucu kilitli alanları formattan **zorla** yazar (`/api/generate` başı); fiyat/indirim, ürünler, wear/patterns ve not formdan gelir.
+`POST /api/generate` gövdesi (önemli alanlar): `business_id, content_type, aspect, asset_ids[], note, logo_mode, contact_mode, text_mode(system|ai|none), text_position, composition, series_count, extra_story, extras{price,discount,ribbon…}, auto_approve, profile_id, plan_source, ref_job_id, mannequin_id, styling{pose,framing,expression,gaze,outfit,wear{assetId:use},patterns{assetId:patternId}}, format_id`. `format_id` verilirse iş `fidelity="strict"` olur ve `strict_retry` Ayarlar'daki `gen.formatRetry`'den gelir. Form ayarları olduğu gibi kullanılır (arayüz formatı seçerken türü, boyutu, kompozisyonu ve yazı konumunu formdan doldurur).
 
 ---
 
@@ -203,10 +202,11 @@ createJob / createSeries
   - İstem, kalıp görseli için "yalnızca biçim/kesim al, renk ve malzemeyi kullanma" der; kumaş görseli için "renk, desen ve doku birebir" der.
   - Kalıp seçimi `styling.patterns[assetId]` ile yapılır, yoksa `asset.default_pattern_id` kullanılır.
   - Kalıbın kategorisi `slot` değerini belirler (`PATTERN_CATEGORIES`). QC, kumaşın kıyafete aktarılıp aktarılmadığını denetler.
-- **Formatlar (v12):** kilitli ayar paketi + metin kuralları + sadakat seviyesi. İş oluşturulurken `fidelity`, `text_rules` ve `strict_retry` işe kopyalanır (format sonradan değişse de iş tutarlı kalır).
-  - Metin kuralları: `textRulesBlock` plana eklenir; `ruleIssues` (validatePlan içinde) tek düzeltme denemesini tetikler; `applyTextRules` büyük harf, CTA listesi ve sabit hashtag'leri deterministik uygular. Başlık kalıbında `{indirim}`/`{fiyat}` `resolveTemplate` ile grafik öğelerden doldurulur, `templateRegex` ile doğrulanır.
-  - Sadakat: `free` → `staticSystem` rehberi, `typeExampleAsset` örneği ve `guide_en` atlanır. `strict` → örnek her zaman gider ("FORMAT TEMPLATE … STRICT" satırı), QC örnek görseli ekleyip "DÜZEN:" önekli madde ister; `afterImage` "retry" döndürürse `runImageStage` bir kez yeniden çalışır (`strict_retries`), ilk denemenin dosyaları silinir. Sıkı formatta QC ayarlardan kapalı olsa da çalışır.
-- **Tür örnekleri ve rehberi (v9):** işletme × tür başına en fazla 6 örnek görsel yüklenir. Bir kez yapılan analiz `guide` (TR, plana gider) ve `guide_en` (EN, görsel istemine gider) üretir; ayrıca yazı konumu ve kompozisyon önerir. Rehber elle düzenlenirse `guide_en` silinir, çünkü artık eskimiştir.
+- **Formatlar (v13): örnek içerik = format.** İşletme sayfasında örnek paylaşımlar yüklenir (`FormatsCard`); her biri `formats` satırı olur ve `lib/formatAnalysis.ts` ile **bir kez** analiz edilir (şema `format`: ad, içerik türü, kompozisyon, yazı konumu, `summary` TR, `summary_en` EN). Boyut görsel oranından `nearestAspect` ile bulunur. Kullanıcı adı ve özeti düzeltebilir; özet elle değişirse `summary_en` silinir.
+  - Üretimde: `formatBlock` (TR özet + "aynı tarzda yaz") plan mesajına eklenir; `typeExampleAsset` formatın görselini tek stil referansı yapar ("FORMAT TEMPLATE … STRICT" satırı); `summary_en` görsel istemine "Format rules" olarak eklenir.
+  - Kalite kontrol format görselini ekleyip "DÜZEN:" önekli madde ister (QC ayarı kapalı olsa da çalışır). `afterImage` "retry" döndürürse `runImageStage` bir kez yeniden çalışır (`strict_retries`) ve ilk denemenin dosyaları silinir. Bu davranış Ayarlar → `gen.formatRetry` ile kapatılabilir.
+  - İçerik Üret: üstte format küçük resimleri; seçilince tür/boyut/kompozisyon/yazı konumu doldurulur ve ayarlar "Ayarlar ▾" çekmecesine katlanır.
+  - Eski kod: `textRulesBlock`, `ruleIssues`, `applyTextRules` (v12 metin kuralları) hâlâ jobs.ts içinde ama `text_rules` hep boş olduğu için etkisiz. v12'nin ayar paketi formatları v13 migration'ında silindi; v9 tür örnekleri formatlara taşındı.
 
 ---
 
@@ -222,13 +222,14 @@ createJob / createSeries
 
 ## 10. Arayüz düzeni (İçerik Üret sayfası, yukarıdan aşağıya)
 
-1. İşletme + model profili + **Format** (işletmenin formatı varsa). Format seçilince 3. kutu (Manken) ve 5. bölümdeki ayarlar gizlenir, yerine format özeti + fiyat/indirim gelir
-2. **Ürün görselleri** (kütüphane seçici, linkten ekleme)
-3. **Manken** kutusu (seçim, poz, kadraj, ifade, bakış)
-4. **Ürün ve kombin** kutusu (ürün tipi, kullanım, kalıp seçici ve "varsayılan yap", kombinin geri kalanı, uyarılar)
-5. İçerik türü (açıklama notu, tür örneği referans seçici), boyut, kompozisyon, seri sayısı, metin modu ve konumu, logo, iletişim, **Grafik öğeler** (açılır çekmece), not ve kayıtlı notlar
-6. **Plan** kutusu (en altta): yeni plan ya da arşivden plan, "planı görmeden üret" seçeneği, **Üret** düğmesi, "işletme varsayılanı yap", "Format olarak kaydet"
-7. Sağ sütun: Sonuç (`JobResult`), yoklamayla güncellenir
+1. İşletme + model profili
+2. **Format** kutusu: işletmenin formatları küçük resim olarak ([Formatsız] + formatlar)
+3. **Ürün görselleri** (kütüphane seçici, linkten ekleme)
+4. **Manken** kutusu (seçim, poz, kadraj, ifade, bakış)
+5. **Ürün ve kombin** kutusu (ürün tipi; kumaşta "Kalıp" / "Diğer ▾" çekmece; kalıp seçici ve "varsayılan yap"; kombinin geri kalanı; uyarılar)
+6. Ayarlar: içerik türü, boyut, kompozisyon, seri sayısı, metin modu ve konumu, logo, iletişim, **Grafik öğeler** (açılır çekmece) – format seçiliyse "Ayarlar ▾" çekmecesine katlanır – ardından not ve kayıtlı notlar
+7. **Plan** kutusu (en altta): yeni plan ya da arşivden plan, "planı görmeden üret" seçeneği, **Üret** düğmesi, "işletme varsayılanı yap"
+8. Sağ sütun: Sonuç (`JobResult`), yoklamayla güncellenir
 
 Sol menü: İçerik Üret, Arşiv, İşletmeler, Mankenler, Kalıplar. **En altta** ayrı olarak Veriler, Ayarlar ve Çıkış.
 
@@ -249,7 +250,7 @@ cd .next/standalone && DATA_DIR=/tmp/iu PORT=4300 node server.js
 **Sahte yapay zekâ sunucusu:** `node test/mock-openrouter.mjs` (port 4010).
 - Ayarlar'da sağlayıcı olarak base URL `http://localhost:4010` tanımlanır, anahtar `sk-test-123` (Google için `g-key`).
 - Gelen istekleri `GET /__log` (Bearer `sk-test-123`) gösterir. Görsel istemlerini doğrulamak için bu kullanılır.
-- Sistem istemindeki anahtar kelimelere göre sahte yanıt döner: "kalite kontrol", "içerik türü rehberi", "modelist" ve diğerleri. QC'de "format örneği" geçen ilk istek bir "DÜZEN:" sorunu döndürür (sıkı format otomatik yeniden üretim testi için; sunucu yeniden başlayınca sıfırlanır). Yeni bir analiz eklendiğinde sahte sunucuya da karşılığı eklenir.
+- Sistem istemindeki anahtar kelimelere göre sahte yanıt döner: "kalite kontrol", "FORMATI olarak" (format analizi), "modelist" ve diğerleri. QC'de "format örneği" geçen ilk istek bir "DÜZEN:" sorunu döndürür (sıkı format otomatik yeniden üretim testi için; sunucu yeniden başlayınca sıfırlanır). Yeni bir analiz eklendiğinde sahte sunucuya da karşılığı eklenir.
 - Sahte mağaza sayfaları: `/shop/urun` (JSON-LD), `/shop/og`, `/shop/blocked` (403), `/shop/redirect`, `/shop/img.jpg`.
 
 **Her sürümde yapılan kontroller:**

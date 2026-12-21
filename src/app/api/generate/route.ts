@@ -1,35 +1,17 @@
 import { HttpError, json, route } from "@/lib/http";
 import { ASPECTS, cleanExtras, cleanStyling, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
-import { getAsset, getBusiness, getFormat, getJob, getMannequin, type Job } from "@/lib/repo";
-import { applyTextRules, createJob, createSeries } from "@/lib/jobs";
-import { getModelSettings, getProfileRow } from "@/lib/settings";
+import { getAsset, getBusiness, getFormat, getJob, getMannequin } from "@/lib/repo";
+import { createJob, createSeries } from "@/lib/jobs";
+import { getGenSettings, getModelSettings, getProfileRow } from "@/lib/settings";
 
 export const POST = route(async (req) => {
   const b = await req.json();
   const businessId = Number(b.business_id);
   const business = getBusiness(businessId);
   if (!business) throw new HttpError(400, "İşletme seçin.");
-  // A saved format overrides the locked settings server-side (the form can't drift from it).
+  // A format (an example post of this business) is followed strictly; the form settings stay as sent.
   const format = b.format_id ? getFormat(Number(b.format_id)) : null;
   if (b.format_id && (!format || format.business_id !== businessId)) throw new HttpError(400, "Seçilen format bulunamadı.");
-  if (format) {
-    const f = format.settings;
-    Object.assign(b, {
-      content_type: f.content_type,
-      aspect: f.aspect,
-      composition: f.composition,
-      text_mode: f.text_mode,
-      text_position: f.text_position,
-      logo_mode: f.logo_mode,
-      contact_mode: f.contact_mode,
-      extra_story: f.extra_story,
-      mannequin_id: f.mannequin_id,
-      // per-product choices (wear/patterns) stay from the form, look settings come from the format
-      styling: f.mannequin_id ? { ...(f.styling ?? {}), wear: b.styling?.wear, patterns: b.styling?.patterns } : {},
-      extras: { price: b.extras?.price, discount: b.extras?.discount, ...f.extras },
-      type_ref: format.fidelity === "strict" && f.example_id ? String(f.example_id) : format.fidelity === "free" ? "none" : b.type_ref,
-    });
-  }
   if (!isOneOf(CONTENT_TYPES, b.content_type)) throw new HttpError(400, "İçerik türü seçin.");
   const aspect = isOneOf(ASPECTS, b.aspect) ? b.aspect : DEFAULT_ASPECT;
   const logoMode = isOneOf(PLACEMENT_MODES, b.logo_mode) ? b.logo_mode : "none";
@@ -85,11 +67,9 @@ export const POST = route(async (req) => {
     plan_source: planSource,
     ref_job_id: refJobId,
     format_id: format?.id ?? null,
-    fidelity: format?.fidelity ?? "guided",
-    text_rules: format?.text_rules ?? {},
-    strict_retry: !!format?.strict_retry,
+    fidelity: format ? "strict" : "guided",
+    strict_retry: !!format && getGenSettings().formatRetry,
   };
-  if (input.plan && format) input.plan = applyTextRules(input.plan, { ...input, text_rules: format.text_rules } as unknown as Job);
   if (seriesCount > 1) {
     const ids = createSeries({ ...input, kind: "full" }, seriesCount);
     return json({ id: ids[0], ids });

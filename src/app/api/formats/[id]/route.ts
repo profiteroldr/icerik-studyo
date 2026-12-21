@@ -1,44 +1,41 @@
 import { getDb } from "@/lib/db";
 import { HttpError, intParam, json, route } from "@/lib/http";
-import { getFormat } from "@/lib/repo";
-import { cleanFidelity, cleanFormatSettings } from "@/lib/formats";
-import { cleanTextRules } from "@/lib/content";
+import { fileInUse, getFormat } from "@/lib/repo";
+import { deleteDataFile } from "@/lib/storage";
+import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, TEXT_POSITIONS } from "@/lib/content";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const exampleOk = (businessId: number) => (eid: number) =>
-  !!getDb().prepare("SELECT 1 FROM type_examples WHERE id = ? AND business_id = ?").get(eid, businessId);
-
-export const GET = route<Ctx>(async (_req, { params }) => {
-  const f = getFormat(intParam((await params).id));
-  if (!f) throw new HttpError(404, "Format bulunamadı.");
-  return json(f);
-});
-
-/** Edit name, text rules, fidelity, strict retry, the strict example – and optionally settings. */
 export const PUT = route<Ctx>(async (req, { params }) => {
   const id = intParam((await params).id);
   const f = getFormat(id);
   if (!f) throw new HttpError(404, "Format bulunamadı.");
   const b = (await req.json()) as Record<string, unknown>;
-  const name = "name" in b ? String(b.name ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || f.name : f.name;
-  const settings = "settings" in b ? cleanFormatSettings(b.settings, f.business_id, exampleOk(f.business_id)) : { ...f.settings };
-  if ("example_id" in b) {
-    const eid = Number(b.example_id) || null;
-    settings.example_id = eid && exampleOk(f.business_id)(eid) ? eid : null;
-  }
-  const rules = "text_rules" in b ? cleanTextRules(b.text_rules) : f.text_rules;
-  const fidelity = "fidelity" in b ? cleanFidelity(b.fidelity) : f.fidelity;
-  const retry = "strict_retry" in b ? (b.strict_retry ? 1 : 0) : f.strict_retry;
+  const pick = <T extends { id: string }>(list: readonly T[], v: unknown, cur: string) => (list.some((x) => x.id === v) ? String(v) : cur);
+  const name = typeof b.name === "string" && b.name.trim() ? b.name.replace(/\s+/g, " ").trim().slice(0, 40) : f.name;
+  const summary = typeof b.summary === "string" ? b.summary.replace(/\s+/g, " ").trim().slice(0, 1200) : f.summary;
+  // An edited summary makes the automatic English version stale – drop it (the plan already carries the summary).
+  const summaryEn = summary === f.summary ? f.summary_en : "";
   getDb()
-    .prepare("UPDATE formats SET name = ?, settings = ?, text_rules = ?, fidelity = ?, strict_retry = ?, updated_at = datetime('now') WHERE id = ?")
-    .run(name, JSON.stringify(settings), JSON.stringify(rules), fidelity, retry, id);
+    .prepare("UPDATE formats SET name = ?, summary = ?, summary_en = ?, content_type = ?, aspect = ?, composition = ?, text_position = ? WHERE id = ?")
+    .run(
+      name,
+      summary,
+      summaryEn,
+      pick(CONTENT_TYPES, b.content_type, f.content_type),
+      pick(ASPECTS, b.aspect, f.aspect),
+      pick(COMPOSITIONS, b.composition, f.composition),
+      pick(TEXT_POSITIONS, b.text_position, f.text_position),
+      id
+    );
   return json(getFormat(id));
 });
 
 export const DELETE = route<Ctx>(async (_req, { params }) => {
   const id = intParam((await params).id);
-  if (!getFormat(id)) throw new HttpError(404, "Format bulunamadı.");
+  const f = getFormat(id);
+  if (!f) throw new HttpError(404, "Format bulunamadı.");
   getDb().prepare("DELETE FROM formats WHERE id = ?").run(id);
+  if (!fileInUse(f.file)) deleteDataFile(f.file);
   return json({ ok: true });
 });

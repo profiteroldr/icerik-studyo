@@ -1,11 +1,18 @@
-# İçerik Üretim v12
+# İçerik Üretim v13
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v12` (önceki fazlar: `icerik-uretim-v1` … `v11`)
+Depo: `icerik-uretim-v13` (önceki fazlar: `icerik-uretim-v1` … `v12`)
 
 ---
+
+## v13'te neler değişti?
+
+- **Format = örnek içerik.** İşletme sayfasında *Formatlar → Örnek içerik yükle*. Her yüklenen paylaşım bir format olur; sistem ona bir kez bakar ve ad, içerik türü, boyut, kompozisyon, yazı konumu ile kısa bir **format özeti** çıkarır (düzen, renk, yazı tarzı, grafik öğeler). Ad ve özet düzeltilebilir; özete kural da yazılabilir (ör. "Sabit hashtag: #e2etekstil").
+- **İçerik Üret:** üstte formatlar küçük resim olarak durur. Birini seçince tür, boyut, kompozisyon ve yazı konumu otomatik ayarlanır, ayarlar "Ayarlar ▾" çekmecesine katlanır. Ürünü seç, notu yaz, üret.
+- Örnek görsel her üretimde "bu düzeni birebir uygula" talimatıyla gider; başlık ve açıklama aynı tarzda yazılır. Kalite kontrol düzeni örnekle karşılaştırır, uymazsa bir kez otomatik yeniden üretir (Ayarlar'dan kapatılabilir).
+- **Kaldırıldı:** ayrı "İçerik türü örnekleri" kartı ve tür rehberi, sadakat seviyesi, metin kuralları formu, "Format olarak kaydet". Eski tür örnekleri otomatik formata dönüştü; v12'nin ayar paketi formatları silindi (arşiv etkilenmez).
 
 ## v12'de neler değişti?
 
@@ -219,7 +226,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v12/
+icerik-uretim-v13/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi
