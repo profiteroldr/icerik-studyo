@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, fileUrl } from "./api";
-import type { Asset, Mannequin, Styling } from "./types";
-import { EXPRESSIONS, FRAMINGS, GAZES, normalizeUse, OUTFITS, POSES, PRODUCT_TYPES, useConflicts, useInfo, usesFor } from "@/lib/content";
+import type { Asset, Mannequin, Pattern, Styling } from "./types";
+import { EXPRESSIONS, FRAMINGS, GAZES, normalizeUse, OUTFITS, patternCategory, POSES, PRODUCT_TYPES, useConflicts, useInfo, usesFor } from "@/lib/content";
 
 /** Mannequin + pose, then one "Ürün ve kombin" block: product type → type-specific use, plus the rest of the outfit. */
 export default function MannequinSection({
@@ -22,8 +22,10 @@ export default function MannequinSection({
   onAssetChange: (a: Asset) => void;
 }) {
   const [list, setList] = useState<Mannequin[]>([]);
+  const [patterns, setPatterns] = useState<Pattern[]>([]);
   useEffect(() => {
     api<Mannequin[]>("/api/mannequins").then(setList).catch(() => {});
+    api<Pattern[]>("/api/patterns").then(setPatterns).catch(() => {});
   }, []);
 
   const sel = (key: "pose" | "framing" | "expression" | "gaze", label: string, opts: readonly { id: string; label: string }[]) => (
@@ -42,6 +44,28 @@ export default function MannequinSection({
     else wear[String(a.id)] = v;
     setStyling({ ...styling, wear });
   };
+  const patternIdOf = (a: Asset) => styling.patterns?.[String(a.id)] ?? a.default_pattern_id ?? null;
+  const patternOf = (a: Asset) => (useOf(a) === "fabric_pattern" ? patterns.find((p) => p.id === patternIdOf(a)) ?? null : null);
+  const setPattern = (a: Asset, id: number) => {
+    const pt = { ...(styling.patterns ?? {}) };
+    if (id === a.default_pattern_id) delete pt[String(a.id)];
+    else pt[String(a.id)] = id;
+    setStyling({ ...styling, patterns: pt });
+  };
+  /** Save "fabric_pattern + this pattern" as the product's default so it is preselected next time. */
+  async function makeDefault(a: Asset) {
+    const pid = patternIdOf(a);
+    if (!pid) return;
+    let updated = await api<Asset>(`/api/assets/${a.id}`, { method: "PATCH", body: { wear_mode: "fabric_pattern", default_pattern_id: pid } });
+    updated = { ...updated };
+    const wear = { ...(styling.wear ?? {}) };
+    const pt = { ...(styling.patterns ?? {}) };
+    delete wear[String(a.id)];
+    delete pt[String(a.id)];
+    setStyling({ ...styling, wear, patterns: pt });
+    onAssetChange(updated);
+  }
+
   async function setType(a: Asset, t: string) {
     const updated = await api<Asset>(`/api/assets/${a.id}`, { method: "PATCH", body: { product_type: t } });
     const wear = { ...(styling.wear ?? {}) };
@@ -51,13 +75,20 @@ export default function MannequinSection({
   }
 
   const uses = selectedProducts.map(useOf);
-  const slots = uses.map((u) => useInfo(u).slot);
+  const slots = selectedProducts.map((a, i) => {
+    const p = patternOf(a);
+    return p ? patternCategory(p.category).slot : useInfo(uses[i]).slot;
+  });
   const outfitHint = slots.includes("full")
     ? "Ürün tam kıyafet olduğu için yalnızca ayakkabı ve aksesuarlar için geçerli."
     : !slots.some((x) => x === "top" || x === "bottom" || x === "outer" || x === "garment")
       ? "Ürün giyilmediği için mankenin tüm kıyafetini belirler."
       : "Ürün dışında kalan kıyafetler için geçerli.";
-  const conflicts = mannequinId ? useConflicts(uses, styling.pose) : [];
+  const slotOverride = selectedProducts.map((a) => {
+    const p = patternOf(a);
+    return p ? patternCategory(p.category).slot : undefined;
+  });
+  const conflicts = mannequinId ? useConflicts(uses, styling.pose, slotOverride) : [];
 
   return (
     <div className="card stack">
@@ -117,6 +148,29 @@ export default function MannequinSection({
                     ))}
                   </select>
                 </label>
+                {mannequinId && useOf(a) === "fabric_pattern" && (
+                  <div className="patpick">
+                    {patterns.length === 0 ? (
+                      <div className="muted small">Henüz kalıp yok. <a href="/kaliplar">Kalıplar</a> sayfasından ekle.</div>
+                    ) : (
+                      <>
+                        {patterns.map((p) => (
+                          <button type="button" key={p.id} className={`pp ${patternIdOf(a) === p.id ? "on" : ""}`} onClick={() => setPattern(a, p.id)} title={p.description}>
+                            <img src={fileUrl(p.file)} alt="" />
+                            <span>{p.name}</span>
+                          </button>
+                        ))}
+                        <div className="stack" style={{ gap: 4, justifyContent: "center" }}>
+                          {!patternOf(a) && <span className="small" style={{ color: "#7a5300" }}>Bir kalıp seç.</span>}
+                          {patternOf(a) && (a.wear_mode !== "fabric_pattern" || a.default_pattern_id !== patternIdOf(a)) && (
+                            <button type="button" className="btn small" onClick={() => makeDefault(a)}>Bu kumaşın varsayılanı yap</button>
+                          )}
+                          {patternOf(a) && a.wear_mode === "fabric_pattern" && a.default_pattern_id === patternIdOf(a) && <span className="muted small">✓ Varsayılan kalıp</span>}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>

@@ -1,4 +1,4 @@
-export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string; wear_mode?: string; product_type?: string };
+export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string; wear_mode?: string; product_type?: string; default_pattern_id?: number | null };
 export type Business = {
   id: number;
   name: string;
@@ -118,9 +118,10 @@ export type PlanItem = {
 
 export type Extras = { price?: string; discount?: string; ribbon?: string; frame?: boolean };
 
-export type Styling = { pose?: string; framing?: string; expression?: string; gaze?: string; outfit?: string; wear?: Record<string, string> };
+export type Styling = { pose?: string; framing?: string; expression?: string; gaze?: string; outfit?: string; wear?: Record<string, string>; patterns?: Record<string, number> };
 export type MannequinImage = { id: number; mannequin_id: number; role: string; file: string; width: number; height: number };
 export type Mannequin = { id: number; name: string; description: string; notes: string; image_count?: number; cover?: string | null; job_count?: number; images?: MannequinImage[] };
 export type TypeExample = { id: number; business_id: number; content_type: string; file: string; width: number; height: number };
 export type TypeGuide = { business_id: number; content_type: string; guide: string; guide_en: string; text_position: string; composition: string; example_count: number; updated_at: string };
 export type TypeData = { examples: TypeExample[]; guides: TypeGuide[] };
+export type Pattern = { id: number; name: string; category: string; description: string; file: string; width: number; height: number; default_for?: number };

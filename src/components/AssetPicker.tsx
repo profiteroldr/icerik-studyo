@@ -176,6 +176,20 @@ export default function AssetPicker(props: {
             <div className="row" style={{ marginTop: 8 }}>
               <button className="btn small primary" onClick={saveDesc}>Kaydet</button>
               <button className="btn small" onClick={reanalyze} disabled={current.analysis_status === "pending"}>Yeniden analiz et</button>
+              {current.kind === "product" && current.product_type !== "fabric" && (
+                <button
+                  className="btn small"
+                  title="Bu görseli ortak Kalıplar kütüphanesine taşır (ürünlerden kalkar)"
+                  onClick={async () => {
+                    if (!confirm("Bu görsel ürünlerden kaldırılıp Kalıplar'a taşınsın mı? Kumaşları bu kesimle gösterebilirsin.")) return;
+                    await api(`/api/assets/${current.id}/to-pattern`, { method: "POST" });
+                    props.onAssetsChange?.(props.assets.filter((x) => x.id !== current.id));
+                    setEditing(null);
+                  }}
+                >
+                  Kalıba dönüştür
+                </button>
+              )}
               <button className="btn small" onClick={() => setEditing(null)}>Kapat</button>
             </div>
           </div>

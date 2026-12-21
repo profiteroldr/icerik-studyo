@@ -1,11 +1,19 @@
-# İçerik Üretim v10
+# İçerik Üretim v11
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v10` (önceki fazlar: `icerik-uretim-v1` … `v9`)
+Depo: `icerik-uretim-v11` (önceki fazlar: `icerik-uretim-v1` … `v10`)
 
 ---
+
+## v11'de neler değişti?
+
+- **Kalıplar (ortak kütüphane):** Sol menüde *Kalıplar*. Etek, elbise, gömlek gibi kıyafet görselleri kalıp olarak yüklenir: ad, tür (etek, pantolon, elbise, takım, gömlek, bluz, ceket, diğer) ve kesim tanımı (*Kesimi analiz et* ile otomatik; renk/desen yazılmaz). Tür dosya adından tahmin edilir.
+- **Kalıba dönüştür:** İşletme kütüphanesinde kumaş olmayan bir ürün görseli (ör. etek fotoğrafı) tek tıkla Kalıplar'a taşınır.
+- **Kumaş → "Kalıptan dikilmiş":** İçerik Üret'te kumaşın kullanımı olarak seçilir, altında kalıp seçici açılır. Her kumaş kendi kalıbını alabilir. *Bu kumaşın varsayılanı yap* ile bir sonraki üretimde kalıp kendiliğinden seçili gelir – tekrar yazmak gerekmez.
+- **Görsel talimatı:** Kalıp görseli "yalnızca kesim/biçim şablonu – rengini, desenini, malzemesini kullanma"; kıyafet tamamen kumaştan, kumaşın rengi/deseni/dokusu birebir. Kalıbın türü kombin kurallarına ve çakışma uyarılarına da yansır (ör. etek = alt giyim).
+- **Kalite kontrol:** Mankenin giydiği kıyafetin kumaşın renk ve desenini taşıyıp taşımadığını kontrol eder.
 
 ## v10'da neler değişti?
 
@@ -203,7 +211,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v10/
+icerik-uretim-v11/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

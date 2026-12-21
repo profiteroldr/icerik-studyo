@@ -288,6 +288,7 @@ export const PRODUCT_TYPES: readonly { id: string; label: string; uses: readonly
       fabric("skirt", "Etek", "skirt", "bottom"),
       fabric("suit", "Takım", "two-piece suit (jacket and trousers or skirt)", "full"),
       fabric("scarf", "Şal / eşarp", "scarf or shawl", "neck"),
+      { id: "fabric_pattern", label: "Kalıptan dikilmiş (Kalıplar'dan seç)", en: "", slot: "garment" },
       { id: "fabric_drape", label: "Omzuna / koluna atılı", en: "This fabric (uncut, as a length of cloth) is elegantly draped over the model's shoulder and arm, showing its texture, weight and fall; it is not a garment.", slot: "neck" },
       { id: "fabric_hold", label: "Elinde top / kupon olarak", en: "The model holds this fabric as a folded bolt or cut piece in the hands, presenting its texture toward the camera.", hand: true },
       { id: "fabric_beside", label: "Yanında top olarak durur", en: "Rolls/bolts of this fabric stand or lie beside the model as separate objects." },
@@ -390,10 +391,10 @@ export function guessProductType(text: string): string {
 }
 
 /** Conflicts among chosen uses (+ pose); Turkish messages. */
-export function useConflicts(uses: string[], pose?: string): string[] {
+export function useConflicts(uses: string[], pose?: string, slotOverride?: (string | undefined)[]): string[] {
   const out: string[] = [];
   const infos = uses.map(useInfo);
-  const slots = infos.map((u) => u.slot).filter(Boolean) as string[];
+  const slots = infos.map((u, i) => slotOverride?.[i] ?? u.slot).filter(Boolean) as string[];
   const dup = [...new Set(slots.filter((s, i) => slots.indexOf(s) !== i && ["top", "bottom", "full", "outer", "feet"].includes(s)))];
   const slotTr: Record<string, string> = { top: "üst giyim", bottom: "alt giyim", full: "tam kıyafet", outer: "dış giyim", feet: "ayakkabı" };
   for (const d of dup) out.push(`İki ürün aynı yerde kullanılıyor (${slotTr[d]}).`);
@@ -411,6 +412,34 @@ export function optLabel(list: readonly Opt[], id: string | null | undefined) {
   return list.find((o) => o.id === id)?.label ?? "";
 }
 
+/** Garment pattern categories (shared Kalıplar library). */
+export const PATTERN_CATEGORIES: readonly { id: string; label: string; en: string; slot: NonNullable<Use["slot"]> }[] = [
+  { id: "skirt", label: "Etek", en: "skirt", slot: "bottom" },
+  { id: "trousers", label: "Pantolon", en: "trousers", slot: "bottom" },
+  { id: "dress", label: "Elbise", en: "dress", slot: "full" },
+  { id: "suit", label: "Takım", en: "suit / set", slot: "full" },
+  { id: "shirt", label: "Gömlek", en: "shirt", slot: "top" },
+  { id: "blouse", label: "Bluz", en: "blouse", slot: "top" },
+  { id: "jacket", label: "Ceket / dış giyim", en: "jacket", slot: "outer" },
+  { id: "other", label: "Diğer", en: "garment", slot: "garment" },
+];
+export function patternCategory(id: string | null | undefined) {
+  return PATTERN_CATEGORIES.find((c) => c.id === id) ?? PATTERN_CATEGORIES[PATTERN_CATEGORIES.length - 1];
+}
+export function guessPatternCategory(text: string): string {
+  const t = text.toLocaleLowerCase("tr");
+  const map: [RegExp, string][] = [
+    [/etek|skirt/, "skirt"],
+    [/pantolon|şort|jean|trouser|pants/, "trousers"],
+    [/elbise|dress|tulum/, "dress"],
+    [/takım|suit/, "suit"],
+    [/gömlek|shirt/, "shirt"],
+    [/bluz|blouse|tişört|t-shirt|kazak|sweat|tunik/, "blouse"],
+    [/ceket|mont|kaban|blazer|jacket|yelek|trençkot|pardösü/, "jacket"],
+  ];
+  return map.find(([r]) => r.test(t))?.[1] ?? "other";
+}
+
 export type Styling = {
   pose?: string;
   framing?: string;
@@ -418,6 +447,7 @@ export type Styling = {
   gaze?: string;
   outfit?: string;
   wear?: Record<string, string>; // assetId -> wear mode override
+  patterns?: Record<string, number>; // assetId -> pattern id (for fabric_pattern)
 };
 
 export function cleanStyling(v: unknown): Styling {
@@ -439,6 +469,12 @@ export function cleanStyling(v: unknown): Styling {
     for (const [k, val] of Object.entries(o.wear as Record<string, unknown>))
       if (/^\d+$/.test(k) && typeof val === "string" && WEAR_MODES.some((m) => m.id === val) && val !== "auto") w[k] = val;
     if (Object.keys(w).length) out.wear = w;
+  }
+  if (o.patterns && typeof o.patterns === "object") {
+    const pt: Record<string, number> = {};
+    for (const [k, val] of Object.entries(o.patterns as Record<string, unknown>))
+      if (/^\d+$/.test(k) && Number.isInteger(Number(val)) && Number(val) > 0) pt[k] = Number(val);
+    if (Object.keys(pt).length) out.patterns = pt;
   }
   return out;
 }

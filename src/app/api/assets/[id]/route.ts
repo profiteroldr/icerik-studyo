@@ -1,6 +1,6 @@
 import { getDb } from "@/lib/db";
 import { HttpError, intParam, json, route } from "@/lib/http";
-import { fileInUse, fillProductType, getAsset } from "@/lib/repo";
+import { fileInUse, fillProductType, getAsset, getPattern } from "@/lib/repo";
 import { PRODUCT_TYPES, usesFor } from "@/lib/content";
 import { deleteDataFile } from "@/lib/storage";
 
@@ -33,6 +33,11 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
     const w = String(b.wear_mode ?? "");
     if (w !== "auto" && !usesFor(cur.product_type).some((u) => u.id === w)) throw new HttpError(400, "Bu ürün tipi için geçersiz kullanım şekli.");
     getDb().prepare("UPDATE assets SET wear_mode = ? WHERE id = ?").run(w, id);
+  }
+  if ("default_pattern_id" in b) {
+    const pid = b.default_pattern_id == null || b.default_pattern_id === "" ? null : Number(b.default_pattern_id);
+    if (pid !== null && !getPattern(pid)) throw new HttpError(400, "Kalıp bulunamadı.");
+    getDb().prepare("UPDATE assets SET default_pattern_id = ? WHERE id = ?").run(pid, id);
   }
   if ("description" in b) {
     const desc = String(b.description ?? "").replace(/\s+/g, " ").trim().slice(0, 600);

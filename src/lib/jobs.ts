@@ -1,12 +1,12 @@
 import { getDb } from "./db";
 import crypto from "crypto";
-import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, normalizeUse, optEn, optLabel, OUTFITS, POSES, productTypeLabel, Styling, useInfo } from "./content";
+import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, normalizeUse, patternCategory, optEn, optLabel, OUTFITS, POSES, productTypeLabel, Styling, useInfo } from "./content";
 import { ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
 import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
 import { readDataFile, saveOutput, toDataUrl } from "./storage";
 import { composeFinal, contactItems, cornersEn, OverlayText, planCorners } from "./overlay";
-import { Asset, Business, Extras, getAsset, getBusiness, getJob, fillProductType, getMannequin, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
+import { Asset, Business, Extras, getAsset, getBusiness, getJob, fillProductType, getMannequin, getPattern, Pattern, getTypeGuide, Job, listTypeExamples, mannequinImages, MannequinImage, Plan, updateJob } from "./repo";
 
 export type NewJob = {
   business_id: number;
@@ -377,22 +377,54 @@ function wearOf(job: Job, a: Asset): string {
   return normalizeUse(job.styling?.wear?.[String(a.id)] ?? a.wear_mode);
 }
 
+/** The garment pattern a fabric is tailored into (only for the "fabric_pattern" use). */
+function patternOf(job: Job, a: Asset): Pattern | null {
+  if (wearOf(job, a) !== "fabric_pattern") return null;
+  return getPattern(job.styling?.patterns?.[String(a.id)] ?? a.default_pattern_id);
+}
+
+/** Pattern images go right after the products; each remembers which product it belongs to. */
+function patternRefs(job: Job, assets: Asset[]): Asset[] {
+  const out: Asset[] = [];
+  for (const a of assets) {
+    if (a.kind !== "product") continue;
+    const p = patternOf(job, a);
+    if (p) out.push({ ...(a as Asset), id: -p.id, kind: "pattern", file: p.file, description: p.description, original_name: p.name, for_asset: a.id } as Asset & { for_asset: number });
+  }
+  return out;
+}
+
 const TYPE_EN: Record<string, string> = { fabric: "fabric", apparel: "garment", shoes: "pair of shoes", bag: "bag", accessory: "accessory", other: "product" };
 
-function useLabel(a: Asset, use: string) {
+function useLabel(a: Asset, use: string, job?: Job) {
   const u = useInfo(use);
+  if (u.id === "fabric_pattern") {
+    const p = job ? patternOf(job, a) : null;
+    return p ? `${patternCategory(p.category).label} kalıbıyla dikilmiş: ${p.name}${p.description ? ` (${p.description})` : ""}` : "uygun bir kıyafet olarak dikilmiş";
+  }
   return u.id === "auto" ? "yapay zekâ seçsin" : u.label;
 }
-function useEn(a: Asset, use: string) {
+function useEn(a: Asset, use: string, job?: Job, patternImage?: number) {
   const u = useInfo(use);
+  if (u.id === "fabric_pattern") {
+    const p = job ? patternOf(job, a) : null;
+    if (p && patternImage)
+      return `This FABRIC is tailored into the ${patternCategory(p.category).en} shown in Image ${patternImage}${p.description ? ` (${p.description})` : ""}, which the model wears. Take ONLY the cut, silhouette, length and construction details from Image ${patternImage}; the garment is made entirely of this fabric – reproduce the fabric's exact color, pattern, weave and texture and ignore the original color/material of Image ${patternImage}.`;
+    return "This FABRIC is tailored into a modern, well-fitted garment that the model wears. Preserve the fabric's exact color, pattern, weave and texture.";
+  }
   if (u.id !== "auto") return u.en;
   return `Present this ${TYPE_EN[a.product_type] ?? "product"} with the model in the most natural way for its type.`;
+}
+
+function patternSlot(job: Job, a: Asset) {
+  const p = patternOf(job, a);
+  return p ? patternCategory(p.category).slot : useInfo(wearOf(job, a)).slot;
 }
 
 /** How the rest of the outfit relates to the products (EN). */
 function outfitEn(job: Job, products: Asset[]): string {
   const base = optEn(OUTFITS, job.styling?.outfit ?? "styled");
-  const slots = products.map((a) => useInfo(wearOf(job, a)).slot).filter(Boolean);
+  const slots = products.map((a) => patternSlot(job, a)).filter(Boolean);
   if (slots.includes("full")) return `Rest of the look (shoes and accessories only – the product is the complete outfit): ${base}`;
   if (!slots.some((x) => ["top", "bottom", "outer", "garment"].includes(x!))) return `The model's whole outfit (the product is not the main garment): ${base}`;
   return `Rest of the outfit (everything except the product): ${base}`;
@@ -417,7 +449,7 @@ function mannequinPlanLines(job: Job, assets: Asset[]): string {
     lines.push(
       "Ürün ve kombin: " +
         products
-          .map((a, i) => `Ürün ${i + 1}${a.product_type ? ` (${productTypeLabel(a.product_type)})` : ""} → ${useLabel(a, wearOf(job, a))}`)
+          .map((a, i) => `Ürün ${i + 1}${a.product_type ? ` (${productTypeLabel(a.product_type)})` : ""} → ${useLabel(a, wearOf(job, a), job)}`)
           .join("; ") +
         `. Kombinin geri kalanı: ${optLabel(OUTFITS, st.outfit ?? "styled")}.`
     );
@@ -438,7 +470,10 @@ function mannequinPromptLines(job: Job, assets: Asset[], refs: Asset[], m: NonNu
   const pose = [optEn(POSES, st.pose), optEn(FRAMINGS, st.framing), optEn(EXPRESSIONS, st.expression), optEn(GAZES, st.gaze)].filter(Boolean);
   if (pose.length) lines.push(`Pose and framing: ${pose.join("; ")}.`);
   refs.forEach((a, i) => {
-    if (a.kind === "product") lines.push(`Product in Image ${i + 1 + offset}: ${useEn(a, wearOf(job, a))}`);
+    if (a.kind === "product") {
+      const pi = refs.findIndex((r) => r.kind === "pattern" && (r as Asset & { for_asset?: number }).for_asset === a.id);
+      lines.push(`Product in Image ${i + 1 + offset}: ${useEn(a, wearOf(job, a), job, pi >= 0 ? pi + 1 + offset : undefined)}`);
+    }
   });
   const handsBusy = st.pose === "hands_pockets" || st.pose === "arms_crossed";
   if (handsBusy && refs.some((a) => a.kind === "product" && useInfo(wearOf(job, a)).hand))
@@ -685,6 +720,8 @@ function imagePrompt(
       else if (a.kind === "logo") lines.push(`- Image ${n}: the brand logo. Place it as provided; do not redraw or alter it.`);
       else if (a.kind === "style")
         lines.push(`- Image ${n}: STYLE reference only. Match its mood, lighting, color grading and overall feel; do NOT copy its objects, people or text.`);
+      else if (a.kind === "pattern")
+        lines.push(`- Image ${n}: GARMENT PATTERN (cut/shape template only): use its silhouette, length and construction; do NOT use its color, print or material – the garment is made from the fabric product.`);
       else if (a.kind === "type_example")
         lines.push(`- Image ${n}: an EXAMPLE post of this brand for this content type. Follow its layout, composition, framing, lighting and graphic feel; do NOT copy its text, logo, products or people.`);
     });
@@ -750,7 +787,8 @@ async function runImageStage(job: Job, b: Business): Promise<"done"> {
   if (!plan) throw new Error("Plan bulunamadı.");
   const assets = loadAssets(job);
   const logo = logoAsset(job, b);
-  const refs = [...assets];
+  const mannJob = jobMannequin(job);
+  const refs = [...assets, ...(mannJob ? patternRefs(job, assets) : [])];
   if (logo && job.logo_mode === "ai") refs.push(logo);
   // A type example (more specific) replaces the general style image – one style reference at most.
   const style = typeExampleAsset(job) ?? styleAsset(b);
@@ -844,14 +882,21 @@ async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issue
   const ms = getModelSettings(job.profile_id);
   if (!ms.textModel || !ms.textProviderId || !job.raw_file || !job.plan) return null;
   const provider = getProvider(ms.textProviderId);
-  const product = loadAssets(job).find((a) => a.kind === "product");
+  const products = loadAssets(job).filter((a) => a.kind === "product");
+  const mannQc = jobMannequin(job);
+  // Prefer the fabric that is tailored into a pattern – that is the riskiest transfer to check.
+  const product = (mannQc && products.find((a) => patternOf(job, a))) || products[0];
   const images = [await toDataUrl(job.raw_file, 768)];
   if (product) images.push(await toDataUrl(product.file, 512));
   const mann = jobMannequin(job);
   const faceRef = mann?.images.find((im) => im.role === "face") ?? mann?.images[0];
   if (faceRef) images.push(await toDataUrl(faceRef.file, 768));
   const checks: string[] = [];
-  if (product) checks.push("Ürün, Görsel 2'deki referansa göre belirgin şekilde değişmiş mi (şekil, renk, desen, etiket)?");
+  const tailored = product && mann ? patternOf(job, product) : null;
+  if (tailored)
+    checks.push(`Mankenin giydiği ${patternCategory(tailored.category).label.toLocaleLowerCase("tr")}, Görsel 2'deki kumaşın renk ve desenini taşıyor mu? Kumaş deseni kıyafete aktarılmamışsa ya da kıyafet farklı renkteyse bildir.`);
+  else if (product && product.product_type === "fabric") checks.push("Görseldeki kumaşın rengi ve deseni, Görsel 2'deki kumaşla aynı mı?");
+  else if (product) checks.push("Ürün, Görsel 2'deki referansa göre belirgin şekilde değişmiş mi (şekil, renk, desen, etiket)?");
   if (faceRef) {
     const n = images.length;
     checks.push(`Görseldeki kişi, Görsel ${n}'deki referans kişiyle (${mann!.name}) aynı mı? Yüz, saç veya vücut belirgin şekilde farklıysa bildir.`);

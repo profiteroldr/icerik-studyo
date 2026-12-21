@@ -271,3 +271,9 @@ input.warn { border-color: #d97706; }
 @media (max-width: 900px) { .grid4 { grid-template-columns: repeat(2, 1fr); } }
 .userow { display: grid; grid-template-columns: 52px 1fr 1.4fr; gap: 12px; align-items: end; }
 .userow img { width: 52px; height: 52px; border-radius: 6px; object-fit: cover; }
+.exitem.sel { border-color: var(--accent); outline: 1px solid var(--accent); }
+.patpick { display: flex; gap: 6px; flex-wrap: wrap; grid-column: 2 / -1; }
+.patpick button.pp { font: inherit; font-size: 12px; border: 1px solid var(--line-strong); background: #fff; border-radius: 8px; padding: 4px; cursor: pointer; display: flex; flex-direction: column; align-items: center; width: 84px; gap: 3px; }
+.patpick button.pp img { width: 72px; height: 72px; object-fit: contain; border-radius: 4px; background: #fafbfc; }
+.patpick button.pp.on { border-color: var(--accent); background: var(--accent-soft); outline: 1px solid var(--accent); }
+.patpick span { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

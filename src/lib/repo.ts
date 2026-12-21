@@ -56,6 +56,7 @@ export type Asset = {
   base_description: string;
   wear_mode: string;
   product_type: string;
+  default_pattern_id: number | null;
   created_at: string;
 };
 
@@ -200,6 +201,7 @@ export function fileInUse(file: string, excludeJobId?: number): boolean {
   if (r) return true;
   if (getDb().prepare("SELECT 1 FROM mannequin_images WHERE file = ? LIMIT 1").get(file)) return true;
   if (getDb().prepare("SELECT 1 FROM type_examples WHERE file = ? LIMIT 1").get(file)) return true;
+  if (getDb().prepare("SELECT 1 FROM patterns WHERE file = ? LIMIT 1").get(file)) return true;
   return !!getDb().prepare("SELECT 1 FROM assets WHERE file = ? LIMIT 1").get(file);
 }
 
@@ -235,4 +237,13 @@ export function fillProductType(assetId: number) {
   if (!a || a.kind !== "product" || a.product_type) return;
   const t = guessProductType(`${a.description} ${a.original_name}`);
   if (t) getDb().prepare("UPDATE assets SET product_type = ?, wear_mode = ? WHERE id = ?").run(t, "auto", assetId);
+}
+
+export type Pattern = { id: number; name: string; category: string; description: string; file: string; width: number; height: number; created_at: string };
+export function getPattern(id: number | null | undefined): Pattern | null {
+  if (!id) return null;
+  return (getDb().prepare("SELECT * FROM patterns WHERE id = ?").get(id) as Pattern | undefined) ?? null;
+}
+export function listPatterns(): Pattern[] {
+  return getDb().prepare("SELECT * FROM patterns ORDER BY category, name").all() as Pattern[];
 }

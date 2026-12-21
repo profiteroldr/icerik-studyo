@@ -171,7 +171,10 @@ export default function GenerateView() {
     setGuideNote(applied.length ? `rehber önerisi uygulandı (${applied.join(", ")})` : "");
   }
 
-  const setAssets = useCallback((assets: Asset[]) => setBiz((b) => (b ? { ...b, assets } : b)), []);
+  const setAssets = useCallback((assets: Asset[]) => {
+    setBiz((b) => (b ? { ...b, assets } : b));
+    setSelected((sel) => sel.filter((id) => assets.some((a) => a.id === id)));
+  }, []);
 
   function onImported(r: ImportResult) {
     onUploaded(r.assets);
