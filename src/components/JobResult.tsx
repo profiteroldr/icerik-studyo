@@ -40,7 +40,7 @@ function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () =>
     setBusy(true);
     setErr("");
     try {
-      await api(`/api/jobs/${job.id}/approve`, { body: { plan: { ...plan, hashtags: tags } } });
+      await api(`/api/jobs/${job.id}/approve`, { body: { plan: { ...plan, items: (plan.items ?? []).map((x) => x.trim()).filter(Boolean), hashtags: tags } } });
       onApproved();
     } catch (e) {
       setErr((e as Error).message);
@@ -73,6 +73,12 @@ function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () =>
             <label className="field"><span>Destek metni</span><input value={plan.subtext} onChange={(e) => set("subtext", e.target.value)} /></label>
             <label className="field"><span>Eylem çağrısı (CTA)</span><input value={plan.cta} onChange={(e) => set("cta", e.target.value)} /></label>
           </div>
+          {(job.full_design || (plan.items?.length ?? 0) > 0) && (
+            <label className="field">
+              <span>Maddeler (her satır bir ikonlu madde)</span>
+              <textarea rows={4} value={(plan.items ?? []).join("\n")} onChange={(e) => setPlan((x) => ({ ...x, items: e.target.value.split("\n") }))} />
+            </label>
+          )}
         </>
       )}
       <label className="field"><span>Açıklama</span><textarea rows={6} value={plan.caption} onChange={(e) => set("caption", e.target.value)} /></label>
@@ -388,6 +394,7 @@ export default function JobResult({
                 <dt>Başlık</dt><dd>{job.plan.headline || "—"}</dd>
                 <dt>Destek metni</dt><dd>{job.plan.subtext || "—"}</dd>
                 <dt>CTA</dt><dd>{job.plan.cta || "—"}</dd>
+                {job.plan.items?.length ? (<><dt>Maddeler</dt><dd>{job.plan.items.join(" · ")}</dd></>) : null}
                 <dt>Kompozisyon</dt><dd>{compositionInfo(job.composition).label}</dd>
                 <dt>Not</dt><dd>{job.note || "—"}</dd>
                 <dt>Tasarım talimatı</dt><dd className="mono">{job.plan.image_prompt}</dd>

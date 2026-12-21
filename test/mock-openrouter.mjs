@@ -89,7 +89,7 @@ const server = http.createServer(async (req, res) => {
       return send(200, { choices: [{ message: { content: "Bej renkli keten kumaş topu; mat, doğal dokulu ve ince dokumalı yüzey." } }], usage: { cost: 0.0004, prompt_tokens: 1060, completion_tokens: 336 } });
     }
     if (typeof sys === "string" && sys.includes("FORMATI olarak")) {
-      return send(200, { choices: [{ message: { content: JSON.stringify({ name: "İndirim kartı", content_type: "kampanya", composition: "studio", text_position: "ust", summary_tr: "Ürün ortada büyük, açık bej düz fon ve yumuşak gölge. Üstte 3-4 kelimelik BÜYÜK HARF başlık, altında tek satır fayda, altta yuvarlak köşeli CTA düğmesi. Sol üstte kırmızı indirim rozeti. Sade ve premium.", summary_en: "Product centered and large on a plain light beige backdrop with a soft shadow; generous empty space in the top third; premium minimal look." }) } }], usage: { cost: 0.0019, prompt_tokens: 1500, completion_tokens: 260 } });
+      return send(200, { choices: [{ message: { content: JSON.stringify({ name: "İndirim kartı", content_type: "kampanya", composition: "studio", text_position: "ust", full_design: "1", summary_tr: "Ürün ortada büyük, açık bej düz fon ve yumuşak gölge. Üstte 3-4 kelimelik BÜYÜK HARF başlık, altında tek satır fayda, altta yuvarlak köşeli CTA düğmesi. Sol üstte kırmızı indirim rozeti. Sade ve premium.", summary_en: "Product centered and large on a plain light beige backdrop with a soft shadow; generous empty space in the top third; premium minimal look." }) } }], usage: { cost: 0.0019, prompt_tokens: 1500, completion_tokens: 260 } });
     }
     if (typeof sys === "string" && sys.includes("modelist")) {
       return send(200, { choices: [{ message: { content: "Yüksek bel, midi boy, pileli A kesim etek; düz bel bandı." } }], usage: { cost: 0.0004, prompt_tokens: 900, completion_tokens: 30 } });
@@ -100,10 +100,15 @@ const server = http.createServer(async (req, res) => {
     if (typeof sys === "string" && sys.includes("kalite kontrol")) {
       const bad = text.includes("birebir aynı");
       // Strict-format layout check: fail the first time (when the note asks for it) to exercise the auto retry.
-      if (text.includes("format örneği") && globalThis.__layoutFail !== true && text.includes("")) {
+      if (text.includes("format örneği") && globalThis.__layoutFail !== true && !text.includes('"YAZI:"')) {
         globalThis.__layoutFail = true;
         return send(200, { choices: [{ message: { content: JSON.stringify({ ok: false, issues: ["DÜZEN: ürün örnekte ortada, burada sağ alt köşede"] }) } }], usage: { cost: 0.0007, prompt_tokens: 1300, completion_tokens: 60 } });
       }
+      if (text.includes('"YAZI:"') && globalThis.__textFail !== true) {
+        globalThis.__textFail = true;
+        return send(200, { choices: [{ message: { content: JSON.stringify({ ok: false, issues: ["YAZI: “Kilogram” yerine “Kilgoram” yazılmış"] }) } }], usage: { cost: 0.0007, prompt_tokens: 1300, completion_tokens: 60 } });
+      }
+      if (text.includes('"YAZI:"')) return send(200, { choices: [{ message: { content: JSON.stringify({ ok: true, issues: [] }) } }], usage: { cost: 0.0007, prompt_tokens: 1180, completion_tokens: 40 } });
       return send(200, { choices: [{ message: { content: JSON.stringify(bad ? { ok: false, issues: ["Başlıkta bozuk harfler var"] } : { ok: true, issues: [] }) } }], usage: { cost: 0.0007, prompt_tokens: 1180, completion_tokens: 363 } });
     }
     if (typeof sys === "string" && sys.includes("sanat yönetmeni")) {
@@ -126,6 +131,7 @@ const server = http.createServer(async (req, res) => {
       image_prompt: "Premium flat lay of fabric rolls on warm beige background, soft daylight, headline at top in elegant serif.",
       caption: fixing ? "Yeni sezon kumaşlarımız raflarda! 🧵\n\nDoğal dokular ve zamansız renklerle koleksiyonunuzu yenileyin." : "Yeni sezon kumaşlarımız raflarda, ucuz değil kaliteli! 🧵 #kumaş",
       hashtags: ["#kumaş", "#kumas toptan", "kumaşçı", "#tekstil", "#yenisezon", "#fazla"],
+      ...(text.includes("TAM TASARIM") ? { items: ["Metre ile", "Kilogram ile", "1–2 metre numune gönderimi", "Türkiye'nin her yerine gönderim"] } : {}),
     };
     return send(200, { choices: [{ message: { role: "assistant", content: "```json\n" + JSON.stringify(plan) + "\n```" } }], usage: { cost: 0.0021, prompt_tokens: 1740, completion_tokens: 489 } });
   }

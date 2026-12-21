@@ -17,7 +17,7 @@ export const PUT = route<Ctx>(async (req, { params }) => {
   // An edited summary makes the automatic English version stale – drop it (the plan already carries the summary).
   const summaryEn = summary === f.summary ? f.summary_en : "";
   getDb()
-    .prepare("UPDATE formats SET name = ?, summary = ?, summary_en = ?, content_type = ?, aspect = ?, composition = ?, text_position = ? WHERE id = ?")
+    .prepare("UPDATE formats SET name = ?, summary = ?, summary_en = ?, content_type = ?, aspect = ?, composition = ?, text_position = ?, full_design = ? WHERE id = ?")
     .run(
       name,
       summary,
@@ -26,6 +26,7 @@ export const PUT = route<Ctx>(async (req, { params }) => {
       pick(ASPECTS, b.aspect, f.aspect),
       pick(COMPOSITIONS, b.composition, f.composition),
       pick(TEXT_POSITIONS, b.text_position, f.text_position),
+      "full_design" in b ? (b.full_design ? 1 : 0) : f.full_design,
       id
     );
   return json(getFormat(id));

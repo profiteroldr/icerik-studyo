@@ -97,7 +97,7 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
         {list.map((f) => (
           <div key={f.id} className={`fmtitem ${edit?.id === f.id ? "sel" : ""}`} onClick={() => setEdit(f)}>
             <img src={fileUrl(f.file)} alt="" />
-            <strong className="small">{f.name}</strong>
+            <strong className="small">{f.name}{f.full_design ? <em className="fmtbadge" style={{ marginLeft: 6 }}>Tam tasarım</em> : null}</strong>
             <div className="muted small">
               {f.status === "pending" ? "İnceleniyor…" : f.status === "failed" ? "İncelenemedi – yeniden dene" : `${lbl(CONTENT_TYPES, f.content_type).split(" /")[0]} · ${f.aspect}`}
             </div>
@@ -140,6 +140,13 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
             <select value={edit.composition} onChange={(e) => setEdit({ ...edit, composition: e.target.value })}>
               {COMPOSITIONS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
             </select>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={!!edit.full_design} onChange={(e) => setEdit({ ...edit, full_design: e.target.checked ? 1 : 0 })} />
+            <span>
+              <strong>Tam tasarım</strong>{" "}
+              <span className="muted small">– yazılar, ikonlu maddeler, buton ve logo da örnekteki gibi yapay zekâ tarafından tasarlanır (grafik ağırlıklı örnekler için). Kapalıysa yalnızca fotoğrafın düzeni alınır, yazıları sistem basar.</span>
+            </span>
           </label>
           <label className="field">
             <span>Format özeti (sistemin çıkardığı; istersen düzelt ya da kural ekle)</span>

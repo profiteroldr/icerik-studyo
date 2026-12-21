@@ -231,7 +231,12 @@ export default function GenerateView() {
     setContentType(f.content_type);
     setAspect(f.aspect);
     setComposition(f.composition || "auto");
-    if (textMode === "system") setTextPos(f.text_position);
+    if (f.full_design) {
+      // The image model rebuilds the whole ad – texts, logo and contact go into the design.
+      setTextMode("ai");
+      setLogoMode((m) => (m === "none" || !logoId ? "none" : "ai"));
+      setContactMode((m) => (m === "overlay" ? "ai" : m));
+    } else if (textMode === "system") setTextPos(f.text_position);
     setSeriesCount(1);
     setSettingsOpen(false);
   }
@@ -344,12 +349,21 @@ export default function GenerateView() {
                         <button type="button" key={f.id} className={formatId === f.id ? "on" : ""} onClick={() => pickFormat(f.id)} title={f.summary} disabled={f.status === "pending"}>
                           <img src={fileUrl(f.file)} alt="" />
                           <span>{f.status === "pending" ? "İnceleniyor…" : f.name}</span>
+                          {f.full_design ? <em className="fmtbadge">Tam tasarım</em> : null}
                         </button>
                       ))}
                     </div>
                     {format && (
                       <div className="msg info small">
-                        Yeni içerik <strong>{format.name}</strong> düzeninde üretilecek: örnek görsel “birebir uygula” talimatıyla gider, başlık ve açıklama aynı tarzda yazılır. İçerik türü, boyut, kompozisyon ve yazı konumu formattan ayarlandı.
+                        {format.full_design ? (
+                          <>
+                            <strong>{format.name}</strong> bir <strong>tam tasarım</strong> formatı: yapay zekâ örnekteki tasarımın tamamını (başlık, ikonlu maddeler, buton, logo yeri) yeni metinlerle yeniden yapar. Metinleri plan ekranında kontrol etmen önerilir; kalite kontrol yazım hatası bulursa bir kez yeniden üretir.
+                          </>
+                        ) : (
+                          <>
+                            Yeni içerik <strong>{format.name}</strong> düzeninde üretilecek: örnek görsel “birebir uygula” talimatıyla gider, başlık ve açıklama aynı tarzda yazılır. İçerik türü, boyut, kompozisyon ve yazı konumu formattan ayarlandı.
+                          </>
+                        )}
                       </div>
                     )}
                   </>

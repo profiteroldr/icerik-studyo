@@ -354,6 +354,11 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
     }
     db.exec("DELETE FROM type_examples; DELETE FROM type_guides;");
   },
+  // v14: "full design" formats – the image model rebuilds the whole ad (texts, icons, button) like the example
+  `
+  ALTER TABLE formats ADD COLUMN full_design INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE jobs ADD COLUMN full_design INTEGER NOT NULL DEFAULT 0;
+  `,
 ];
 
 function migrate(db: Database.Database) {

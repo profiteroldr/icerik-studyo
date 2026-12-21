@@ -22,7 +22,7 @@ export type Business = {
   logo_file?: string | null;
   assets?: Asset[];
 };
-export type Plan = { headline: string; subtext: string; cta: string; image_prompt: string; caption: string; hashtags: string[] };
+export type Plan = { headline: string; subtext: string; cta: string; image_prompt: string; caption: string; hashtags: string[]; items?: string[] };
 export type Job = {
   id: number;
   business_id: number;
@@ -53,6 +53,7 @@ export type Job = {
   mannequin_id: number | null;
   mannequin_name?: string | null;
   format_name?: string | null;
+  full_design?: number;
   styling: Styling;
   children?: { id: number; aspect: string; output_file: string }[];
   series?: { id: number; series_index: number; status: string }[];
@@ -141,4 +142,5 @@ export type Format = {
   summary: string;
   summary_en: string;
   status: string;
+  full_design: number;
 };

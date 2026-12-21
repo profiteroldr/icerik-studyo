@@ -12,6 +12,13 @@ export const POST = route(async (req) => {
   // A format (an example post of this business) is followed strictly; the form settings stay as sent.
   const format = b.format_id ? getFormat(Number(b.format_id)) : null;
   if (b.format_id && (!format || format.business_id !== businessId)) throw new HttpError(400, "Seçilen format bulunamadı.");
+  // Full-design format: the image model rebuilds the whole ad, so texts/logo/contact go into the design.
+  if (format?.full_design) {
+    b.text_mode = "ai";
+    if (b.logo_mode === "overlay" || (b.logo_mode !== "none" && business.logo_asset_id)) b.logo_mode = business.logo_asset_id ? "ai" : "none";
+    if (b.contact_mode === "overlay") b.contact_mode = "ai";
+    b.series_count = 1;
+  }
   if (!isOneOf(CONTENT_TYPES, b.content_type)) throw new HttpError(400, "İçerik türü seçin.");
   const aspect = isOneOf(ASPECTS, b.aspect) ? b.aspect : DEFAULT_ASPECT;
   const logoMode = isOneOf(PLACEMENT_MODES, b.logo_mode) ? b.logo_mode : "none";
@@ -69,6 +76,7 @@ export const POST = route(async (req) => {
     format_id: format?.id ?? null,
     fidelity: format ? "strict" : "guided",
     strict_retry: !!format && getGenSettings().formatRetry,
+    full_design: !!format?.full_design,
   };
   if (seriesCount > 1) {
     const ids = createSeries({ ...input, kind: "full" }, seriesCount);

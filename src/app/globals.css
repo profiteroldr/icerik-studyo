@@ -318,3 +318,4 @@ input.warn { border-color: #d97706; }
 .fmtpick button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fmtpick button.on { border-color: var(--accent); background: var(--accent-soft); outline: 2px solid var(--accent); }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; width: 100%; font: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; }
+.fmtbadge { font-style: normal; font-size: 10.5px; font-weight: 600; color: #7a4d00; background: #fff1d6; border-radius: 999px; padding: 1px 7px; align-self: flex-start; }

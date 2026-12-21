@@ -1,11 +1,18 @@
-# İçerik Üretim v13
+# İçerik Üretim v14
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v13` (önceki fazlar: `icerik-uretim-v1` … `v12`)
+Depo: `icerik-uretim-v14` (önceki fazlar: `icerik-uretim-v1` … `v13`)
 
 ---
+
+## v14'te neler değişti?
+
+- **Tam tasarım formatı:** Grafik ağırlıklı örneklerde (ikonlu kutular, madde satırları, buton, logo) yapay zekâ örnekteki tasarımın **tamamını** yeni metinlerle yeniden yapar. Formatı açıp *Tam tasarım* kutusunu işaretle; yeni yüklenen örneklerde sistem bunu kendisi algılar.
+- Tam tasarımda plan, örnekteki madde sayısı kadar **madde satırı** da yazar (plan ekranında "Maddeler" alanından düzenlenebilir). Yazılar, logo ve iletişim bilgileri tasarımın içine görsel modeli tarafından yerleştirilir (sistem yazı bloğu ve iletişim şeridi kullanılmaz).
+- Kalite kontrol tüm yazıları (başlık, maddeler, buton) kontrol eder; yazım hatası ya da düzen farkı bulursa bir kez otomatik yeniden üretir.
+- Öneri: tam tasarım formatlarında güçlü bir görsel modeli (Kalite profili) kullan ve planı onaylamadan önce metinleri kontrol et.
 
 ## v13'te neler değişti?
 
@@ -226,7 +233,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v13/
+icerik-uretim-v14/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

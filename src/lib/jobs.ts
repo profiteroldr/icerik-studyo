@@ -34,6 +34,7 @@ export type NewJob = {
   fidelity?: string;
   text_rules?: TextRules;
   strict_retry?: boolean;
+  full_design?: boolean;
   note: string;
   revise_note?: string;
   asset_ids: number[];
@@ -49,8 +50,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
         text_mode, text_position, auto_approve, note, revise_note, asset_ids, profile_id, profile_name,
         composition, extra_story, series_id, series_index, plan_source, ref_job_id, extras, mannequin_id, styling, type_ref,
-        format_id, fidelity, text_rules, strict_retry)
-       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        format_id, fidelity, text_rules, strict_retry, full_design)
+       VALUES (?, ?, ?, 'queued', 'Sırada', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       input.business_id,
@@ -82,7 +83,8 @@ function insertJob(input: NewJob, series?: { id: string; index: number }): numbe
       input.format_id ?? null,
       input.fidelity ?? "guided",
       JSON.stringify(input.text_rules ?? {}),
-      input.strict_retry ? 1 : 0
+      input.strict_retry ? 1 : 0,
+      input.full_design ? 1 : 0
     );
   const id = Number(info.lastInsertRowid);
   if (input.plan) updateJob(id, { plan: input.plan, caption: input.plan.caption, hashtags: input.plan.hashtags });
@@ -139,6 +141,7 @@ export function regenerateJob(parentId: number): number {
     fidelity: p.fidelity,
     text_rules: p.text_rules,
     strict_retry: !!p.strict_retry,
+    full_design: !!p.full_design,
     plan: p.plan,
     note: p.note,
     asset_ids: p.asset_ids,
@@ -284,8 +287,19 @@ export function parsePlan(text: string): Plan {
     caption: stripHashtags(str(j.caption)),
     hashtags: normalizeHashtags(j.hashtags),
   };
+  const items = cleanItems(j.items);
+  if (items.length) plan.items = items;
   if (!plan.image_prompt && !plan.caption) throw new Error("Metin modeli boş plan döndürdü.");
   return plan;
+}
+
+/** Short feature lines of a full-design format (e.g. "Metre ile", "Türkiye'nin her yerine gönderim"). */
+export function cleanItems(v: unknown): string[] {
+  const raw = Array.isArray(v) ? v : typeof v === "string" ? v.split(/\n/) : [];
+  return raw
+    .map((x) => (typeof x === "string" ? x.replace(/^[\s•\-–*]+/, "").replace(/\s+/g, " ").trim().slice(0, 70) : ""))
+    .filter(Boolean)
+    .slice(0, 6);
 }
 
 export function normalizeHashtags(v: unknown): string[] {
@@ -334,8 +348,17 @@ function templateRegex(t: string): RegExp {
 function formatBlock(job: Job): string {
   const f = getFormat(job.format_id);
   if (!f) return "";
-  return `FORMAT (işletmenin örnek paylaşımı – bu içerik aynı düzen ve tarzda olacak; görsel modeline örnek görsel ayrıca gidecek):
-${f.summary || "Örnek paylaşımın düzenine ve tarzına birebir uy."}
+  const head = `FORMAT (işletmenin örnek paylaşımı – bu içerik aynı düzen ve tarzda olacak; görsel modeline örnek görsel ayrıca gidecek):
+${f.summary || "Örnek paylaşımın düzenine ve tarzına birebir uy."}`;
+  if (job.full_design)
+    return `${head}
+Bu bir TAM TASARIM formatı: görsel modeli örnekteki tasarımın TAMAMINI yeniden yapacak (yazı blokları, ikonlu kutular/maddeler, buton, logo yeri, fotoğraf alanı). Senin görevin yeni metinleri yazmak:
+- headline: örnekteki ana başlık gibi kısa ve güçlü (aynı uzunlukta).
+- subtext: örnekte alt başlık varsa onun karşılığı, yoksa boş.
+- items: JSON'a "items" adında bir dizi EKLE. Örnekteki her ikonlu kutu/madde satırı için bir kısa satır yaz (aynı sayıda, her biri en fazla 7 kelime). Bilgileri işletme bilgilerinden, ürün tanımlarından ve kullanıcı notundan al; olmayan bir hizmeti, fiyatı veya garantiyi UYDURMA – emin değilsen o maddeyi genel ve doğru tut.
+- cta: örnekteki butonun karşılığı (kısa).
+- image_prompt: tasarımı İngilizce tarif et: yazı bloklarının yeri ve hiyerarşisi, ikon stili, buton şekli/rengi, logo yeri, fotoğraf alanında ne olacağı (ürün/manken), arka plan, ışık. Metinleri image_prompt'a yazma; sistem ayrıca ekleyecek.`;
+  return `${head}
 Başlık, alt metin, CTA ve açıklamayı bu formattaki tarz, uzunluk ve tonda yaz; image_prompt'ta örneğin düzenini (ürün yeri, kadraj, arka plan, ışık, renk) tarif et. Ürün, metinler ve kişiler yeni içeriğe ait olacak.
 (Formatta geçen yazı, fiyat ve rozet gibi öğeleri image_prompt'ta görsel modeline çizdirme; metinler ve grafik öğeler sistem kurallarına göre eklenir.)`;
 }
@@ -791,7 +814,8 @@ function imagePrompt(
     const texts: string[] = [];
     if (plan.headline) texts.push(`- Headline: "${plan.headline}"`);
     if (plan.subtext) texts.push(`- Supporting text: "${plan.subtext}"`);
-    if (plan.cta) texts.push(`- Call to action: "${plan.cta}"`);
+    (plan.items ?? []).forEach((it, i) => texts.push(`- Feature line ${i + 1} (with a matching simple icon, like the example): "${it}"`));
+    if (plan.cta) texts.push(`- Call to action${job.full_design ? " (as a button, styled like the example's button)" : ""}: "${plan.cta}"`);
     if (job.contact_mode === "ai" && contacts.length) texts.push(`- Contact line (small, legible): "${contacts.join("  •  ")}"`);
     if (texts.length)
       lines.push(
@@ -821,7 +845,9 @@ function imagePrompt(
         lines.push(`- Image ${n}: GARMENT PATTERN (cut/shape template only): use its silhouette, length and construction; do NOT use its color, print or material – the garment is made from the fabric product.`);
       else if (a.kind === "type_example")
         lines.push(
-          job.fidelity === "strict"
+          job.full_design
+            ? `- Image ${n}: the FORMAT TEMPLATE – a complete ad design of this brand. Recreate the WHOLE design as closely as possible: layout grid, positions and hierarchy of all text blocks, typography style (weights, size ratios, colors), icon chips and feature rows with icons, button shape and color, logo position, photo area, background and lighting. Replace every word with the exact texts listed above (never copy the template's words), use the product image(s) in the photo area${job.logo_mode === "ai" ? " and the provided brand logo in the logo position" : ""}.`
+            : job.fidelity === "strict"
             ? `- Image ${n}: the FORMAT TEMPLATE of this brand. STRICT: replicate its layout, framing, camera angle, product placement and scale, background, lighting and color palette as closely as possible – only the product (and person) change. Do NOT copy its text, logo or products.`
             : `- Image ${n}: an EXAMPLE post of this brand for this content type. Follow its layout, composition, framing, lighting and graphic feel; do NOT copy its text, logo, products or people.`
         );
@@ -970,7 +996,8 @@ async function afterImage(job: Job, b: Business): Promise<"retry" | void> {
         updateJob(job.id, { qc: { ok: r.ok, issues: r.issues } });
         addCost(job, r.cost);
         const layoutOff = r.issues.some((i) => /^\s*DÜZEN\s*:/i.test(i));
-        if (layoutOff && job.fidelity === "strict" && job.strict_retry && job.strict_retries < 1) return "retry";
+        const textOff = !!job.full_design && r.issues.some((i) => /^\s*YAZI\s*:/i.test(i));
+        if ((layoutOff || textOff) && job.fidelity === "strict" && job.strict_retry && job.strict_retries < 1) return "retry";
       }
     } catch (e) {
       console.error("qc", job.id, e);
@@ -1016,8 +1043,10 @@ async function qualityCheck(job: Job, b: Business): Promise<{ ok: boolean; issue
     checks.push("Görsel birden fazla kareden oluşan bir kolaj mı? (Tek fotoğraf olmalı.)");
   }
   if (job.text_mode === "ai") {
-    const t = [job.plan.headline, job.plan.subtext, job.plan.cta].filter(Boolean).map((x) => `"${x}"`).join(", ");
-    checks.push(`Görseldeki yazılar şu metinlerle birebir aynı ve doğru yazılmış mı: ${t}? Fazladan/bozuk harf var mı?`);
+    const t = [job.plan.headline, job.plan.subtext, ...(job.plan.items ?? []), job.plan.cta].filter(Boolean).map((x) => `"${x}"`).join(", ");
+    checks.push(
+      `Görseldeki yazılar şu metinlerle birebir aynı ve doğru yazılmış mı: ${t}? Fazladan/bozuk harf, eksik ya da uydurma kelime var mı?${job.full_design ? ' Yazım hatası varsa o maddeyi "YAZI:" ile başlat.' : ""}`
+    );
   } else checks.push("Görselde herhangi bir yazı, harf veya sayı var mı? (Olmamalı.)");
   if (job.logo_mode !== "ai") checks.push("Görselde logo veya marka işareti çizilmiş mi? (Olmamalı.)");
   checks.push("Ana öğe kadrajdan taşmış veya kesilmiş mi?");

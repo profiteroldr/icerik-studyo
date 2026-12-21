@@ -1,6 +1,6 @@
 import { HttpError, intParam, json, route } from "@/lib/http";
 import { getJob } from "@/lib/repo";
-import { approveJob, normalizeHashtags } from "@/lib/jobs";
+import { approveJob, cleanItems, normalizeHashtags } from "@/lib/jobs";
 import { getModelSettings } from "@/lib/settings";
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -20,6 +20,10 @@ export const POST = route<Ctx>(async (req, { params }) => {
     image_prompt: str(p.image_prompt, job.plan.image_prompt, 6000),
     caption: str(p.caption, job.plan.caption, 4000),
     hashtags: "hashtags" in p ? normalizeHashtags(p.hashtags) : job.plan.hashtags,
+    ...((() => {
+      const items = "items" in p ? cleanItems(p.items) : job.plan.items ?? [];
+      return items.length ? { items } : {};
+    })()),
   };
   if (!plan.image_prompt) throw new HttpError(400, "Tasarım talimatı boş olamaz.");
   approveJob(job.id, plan);

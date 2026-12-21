@@ -60,7 +60,7 @@ export type Asset = {
   created_at: string;
 };
 
-export type Plan = { headline: string; subtext: string; cta: string; image_prompt: string; caption: string; hashtags: string[] };
+export type Plan = { headline: string; subtext: string; cta: string; image_prompt: string; caption: string; hashtags: string[]; items?: string[] };
 
 export type Job = {
   id: number;
@@ -97,6 +97,7 @@ export type Job = {
   text_rules: import("./content").TextRules;
   strict_retry: number;
   strict_retries: number;
+  full_design: number;
   note: string;
   revise_note: string;
   asset_ids: number[];
@@ -270,6 +271,7 @@ export type Format = {
   summary: string;
   summary_en: string;
   status: string;
+  full_design: number;
   created_at: string;
 };
 export function getFormat(id: number | null | undefined): Format | null {
