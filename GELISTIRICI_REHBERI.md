@@ -1,7 +1,7 @@
 # İçerik Üretim: Geliştirici / Yapay Zekâ Devir Rehberi
 
 > Bu dosya, projeyi devralacak bir geliştiricinin ya da yapay zekâ asistanının sistemi baştan sona anlayıp güvenle geliştirebilmesi için yazıldı.
-> Güncel sürüm: **v14** (depo adı `icerik-uretim-v14`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
+> Güncel sürüm: **v15** (depo adı `icerik-uretim-v15`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
 
 ---
 
@@ -18,7 +18,7 @@ Bir dijital pazarlama uzmanının (tek kullanıcı) müşteri işletmeleri için
   - Her stil türünden en fazla bir referans görsel gönderilir.
   - Yazı, logo, rozet gibi öğeleri sistem basar, yapay zekâya çizdirilmez.
 - **Yayın:** GitHub, ardından Coolify (Docker) ile `icerik.girisimcell.com.tr` adresinde. API anahtarları **arayüzden** girilir (Coolify ortam değişkeni değil).
-- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v14`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v14 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
+- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v15`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v15 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
 
 ---
 
@@ -90,7 +90,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 
 ---
 
-## 4. Veri modeli (SQLite, `user_version = 15`)
+## 4. Veri modeli (SQLite, `user_version = 16`)
 
 | Tablo | Sütunlar (özet) | Not |
 |---|---|---|
@@ -104,7 +104,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 | `jobs` | business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids(JSON), plan(JSON), caption, hashtags(JSON), output_file, raw_file, error, cost, text_model, image_model, text_mode, text_position, rating, auto_approve, profile_id/name, composition, feedback_reasons, qc(JSON), series_id/index, extra_story, plan_source, ref_job_id, extras(JSON), mannequin_id, styling(JSON), type_ref (eski), format_id, fidelity (`strict` = format kullanıldı), text_rules (kullanılmıyor, `{}`), strict_retry, strict_retries, full_design | Her içerik bir iştir. Türev işler `parent_id` taşır |
 | `notes` | business_id, title, body | Kayıtlı notlar |
 | `usage_log` | business_id, job_id, kind, provider, model, tokens_in, tokens_out, cost, legacy | Veriler sayfası buradan hesaplanır |
-| `mannequins` / `mannequin_images` | name, description, notes / role(`full`,`turnaround`,`face`,`expressions`,`other`), file | **Ortak** (işletmeden bağımsız), en fazla 8 görsel |
+| `mannequins` / `mannequin_images` | name, description, notes, spec (JSON, "Manken yarat" seçimleri), status (`creating`/`failed`/``), step, error / role(`full`,`turnaround`,`face`,`expressions`,`other`), file | **Ortak** (işletmeden bağımsız), en fazla 8 görsel |
 | `type_examples` / `type_guides` | – | **v13'ten beri kullanılmıyor** (içerikleri formatlara taşındı, tablolar boş) |
 | `patterns` | name, category, description, file | **Ortak** kıyafet kalıpları (kesim şablonu) |
 | `formats` | business_id, name, file, width, height, content_type, aspect, composition, text_position, summary (TR), summary_en (EN), status (`pending`/`done`/`failed`), full_design (0/1) | **Format = işletmenin örnek paylaşımı** (v13). Yüklenince bir kez analiz edilir |
@@ -163,7 +163,7 @@ createJob / createSeries
 | İşletme | `GET/POST /api/businesses`, `GET/PUT/DELETE /api/businesses/:id`, `POST …/analyze` (stil özeti), `POST …/style`, `POST …/assets` (multipart: kind, files), `POST …/import-url` + `…/import-url/save` |
 | Görsel (asset) | `PATCH /api/assets/:id` (`description`, `product_type`, `wear_mode`, `default_pattern_id`), `DELETE`, `POST …/analyze`, `POST …/to-pattern` |
 | Üretim | `POST /api/generate`, `GET /api/jobs` (sayfalı), `GET/DELETE /api/jobs/:id`, `approve`, `replan`, `regenerate`, `revise`, `caption`, `retext`, `resize`, `rate`, `POST /api/jobs/bulk-delete`, `GET /api/plans`, `GET /api/export` (ZIP+CSV) |
-| Manken | `GET/POST /api/mannequins`, `GET/PUT/DELETE /api/mannequins/:id`, `POST …/images`, `POST …/analyze`, `PATCH/DELETE /api/mannequin-images/:id` |
+| Manken | `POST /api/mannequins/create {name, spec}` (Manken yarat), `POST /api/mannequins/:id/generate {roles?}` (eksik/belirli görselleri yeniden üret), `GET/POST /api/mannequins`, `GET/PUT/DELETE /api/mannequins/:id`, `POST …/images`, `POST …/analyze`, `PATCH/DELETE /api/mannequin-images/:id` |
 | Kalıp | `GET/POST /api/patterns`, `PUT/DELETE /api/patterns/:id`, `POST …/analyze` |
 | Format | `GET/POST /api/businesses/:id/formats` (POST multipart `files` → her görsel bir format, arka planda analiz), `PUT/DELETE /api/formats/:id` (name, summary, content_type, aspect, composition, text_position), `POST /api/formats/:id/analyze` (yeniden incele) |
 | Ayar | `providers` (+`/models`, `/test`), `profiles`, `settings`, `notes`, `backup` (+`/restore`), `usage`, `stats` |
@@ -193,6 +193,7 @@ createJob / createSeries
 - **Grafik öğeler (`extras`):** fiyat etiketi, indirim rozeti, köşe şeridi (`RIBBONS`) ve çerçeve. **Sistem basar.** Görsel modeline yalnızca "şu köşeleri boş bırak" denir.
 - **Beğenmeme nedenleri (`DISLIKE_REASONS`):** işletmeye özel kurallara dönüşür ve sonraki istemlere eklenir.
 - **Manken (ortak):** poz (`POSES`), kadraj, ifade ve bakış seçilir. Görsel istemi şunları içerir: "Generate ONE single photograph – NOT a collage", kimliğin korunması, pozun ürünü göstermekle çelişmesi halinde ürünün öncelikli olması.
+- **Manken yarat (v15):** `lib/mannequinPrompts.ts` dört varsayılan şablonu (kullanıcının Master Model Identity / Full Body Turnaround / Facial Reference / Expression Sheet istemleri), `MANNEQUIN_FIELDS` (TR etiket + EN değer; "–" = "Unspecified") ve `MANNEQUIN_STEPS` (sıra, oran, referans alınan roller) içerir. `lib/mannequinCreate.ts` → `generateMannequinSheets(id, roles?)` arka planda sırayla üretir (varsayılan profilin görsel modeli, `tag.kind = "mannequin_create"`), eski rol görselini değiştirir, sonunda `analyzeMannequin` ile tanım çıkarır. Şablonlar Ayarlar'da `prompt.mannequin.<key>` olarak düzenlenir. Oluşturma sürerken manken üretim ekranındaki seçicide görünmez; sunucu yeniden başlarsa `failed` olur.
 - **Ürün tipi + kullanım (v10):** `PRODUCT_TYPES` = kumaş, hazır giyim, ayakkabı, çanta, aksesuar, diğer. Her tipin kendi `uses` listesi vardır.
   - Kullanımların `slot` (top, bottom, full, outer, garment, neck, feet, bag, acc) ve `hand` özellikleri, çakışma uyarılarında (`useConflicts`) ve kombin kuralında (`outfitEn`) kullanılır.
   - Tip, `guessProductType` ile anahtar kelimelerden tahmin edilir (yapay zekâ çağrısı yapılmaz).

@@ -1,11 +1,19 @@
-# İçerik Üretim v14
+# İçerik Üretim v15
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v14` (önceki fazlar: `icerik-uretim-v1` … `v13`)
+Depo: `icerik-uretim-v15` (önceki fazlar: `icerik-uretim-v1` … `v14`)
 
 ---
+
+## v15'te neler değişti?
+
+- **Manken yarat:** Mankenler sayfasında *✦ Manken yarat*. Ad (Model ID) ve Master Model Identity alanları açılır listelerden seçilir: cinsiyet, yaş (yalnızca yetişkin), boy, vücut tipi ve oranları, görünüm, ten rengi ve alt tonu, yüz ve göz şekli, göz/saç rengi, saç uzunluğu/dokusu/modeli, ayırt edici özellik; isteğe bağlı ek not. Her alanda "–" seçeneği var: seçilmezse yapay zekâ uyumlu biçimde kendisi belirler.
+- Sırayla 4 referans görsel üretilir, her biri bir öncekini referans alır: **Ana kimlik (3:4)** → **360° vücut (4:3)** → **Yüz açıları (16:9)** → **İfadeler (4:5)**. Bitince görünüm tanımı otomatik çıkarılır. İşlem arka planda sürer; sayfadan ayrılabilirsin, bitince bildirim çıkar.
+- Her görselde *Yeniden üret* (ana kimlik yeniden üretilirse dördü birden yenilenir), yarım kalırsa *Kalan görselleri üret*.
+- **Ayarlar → Manken yaratma şablonları:** dört istem (Master Model Identity, Full Body Turnaround, Facial Reference, Expression Sheet) düzenlenebilir; varsayılanları yüklediğin şablonlardır.
+- Veriler sayfasında maliyet "Manken yaratma" olarak görünür.
 
 ## v14'te neler değişti?
 
@@ -233,7 +241,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v14/
+icerik-uretim-v15/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

@@ -124,7 +124,7 @@ export default function MannequinSection({
           <button type="button" className={`mchip ${!mannequinId ? "on" : ""}`} onClick={() => setMannequinId(null)}>
             <span className="ph">–</span>Manken yok
           </button>
-          {list.map((m) => (
+          {list.filter((m) => m.status !== "creating" && (m.image_count ?? 1) > 0).map((m) => (
             <button type="button" key={m.id} className={`mchip ${mannequinId === m.id ? "on" : ""}`} onClick={() => setMannequinId(m.id)} title={m.description}>
               {m.cover ? <img src={fileUrl(m.cover)} alt="" /> : <span className="ph">{m.name.slice(0, 1)}</span>}
               {m.name}

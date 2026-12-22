@@ -359,6 +359,13 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
   ALTER TABLE formats ADD COLUMN full_design INTEGER NOT NULL DEFAULT 0;
   ALTER TABLE jobs ADD COLUMN full_design INTEGER NOT NULL DEFAULT 0;
   `,
+  // v15: "Manken yarat" – mannequins generated from a spec (four reference sheets)
+  `
+  ALTER TABLE mannequins ADD COLUMN spec TEXT NOT NULL DEFAULT '';
+  ALTER TABLE mannequins ADD COLUMN status TEXT NOT NULL DEFAULT '';
+  ALTER TABLE mannequins ADD COLUMN step TEXT NOT NULL DEFAULT '';
+  ALTER TABLE mannequins ADD COLUMN error TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 function migrate(db: Database.Database) {
@@ -390,6 +397,12 @@ function open(): Database.Database {
     "UPDATE jobs SET status='failed', error='Sunucu yeniden başlatıldığı için iş yarıda kaldı.', finished_at=datetime('now') WHERE status IN ('queued','running')"
   ).run();
   db.prepare("UPDATE assets SET analysis_status='failed' WHERE analysis_status='pending'").run();
+  try {
+    db.prepare("UPDATE mannequins SET status='failed', error='Sunucu yeniden başlatıldığı için oluşturma yarıda kaldı.' WHERE status='creating'").run();
+    db.prepare("UPDATE formats SET status='failed' WHERE status='pending'").run();
+  } catch {
+    /* older schema during migration */
+  }
   return db;
 }
 

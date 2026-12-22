@@ -122,7 +122,7 @@ export type Extras = { price?: string; discount?: string; ribbon?: string; frame
 
 export type Styling = { pose?: string; framing?: string; expression?: string; gaze?: string; outfit?: string; wear?: Record<string, string>; patterns?: Record<string, number> };
 export type MannequinImage = { id: number; mannequin_id: number; role: string; file: string; width: number; height: number };
-export type Mannequin = { id: number; name: string; description: string; notes: string; image_count?: number; cover?: string | null; job_count?: number; images?: MannequinImage[] };
+export type Mannequin = { id: number; name: string; description: string; notes: string; spec?: string; status?: string; step?: string; error?: string; image_count?: number; cover?: string | null; job_count?: number; images?: MannequinImage[] };
 export type TypeExample = { id: number; business_id: number; content_type: string; file: string; width: number; height: number };
 export type TypeGuide = { business_id: number; content_type: string; guide: string; guide_en: string; text_position: string; composition: string; example_count: number; updated_at: string };
 export type TypeData = { examples: TypeExample[]; guides: TypeGuide[] };

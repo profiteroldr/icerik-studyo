@@ -1,5 +1,6 @@
 import { HttpError, json, route } from "@/lib/http";
-import { getGenSettings, getModelSettings, getPrompts, setSetting } from "@/lib/settings";
+import { getGenSettings, getMannequinPrompts, getModelSettings, getPrompts, setSetting } from "@/lib/settings";
+import { DEFAULT_MANNEQUIN_PROMPTS } from "@/lib/mannequinPrompts";
 import { FONT_SETS } from "@/lib/fonts";
 import { CONTENT_TYPES, DEFAULT_SYSTEM_PROMPT, DEFAULT_TYPE_PROMPTS } from "@/lib/content";
 import { getDb } from "@/lib/db";
@@ -10,7 +11,8 @@ export const GET = route(async () => {
     gen: getGenSettings(),
     fonts: FONT_SETS.map((f) => ({ id: f.id, label: f.label, head: f.head.file, body: f.body.file })),
     prompts: getPrompts(),
-    defaults: { system: DEFAULT_SYSTEM_PROMPT, types: DEFAULT_TYPE_PROMPTS },
+    mannequinPrompts: getMannequinPrompts(),
+    defaults: { system: DEFAULT_SYSTEM_PROMPT, types: DEFAULT_TYPE_PROMPTS, mannequin: DEFAULT_MANNEQUIN_PROMPTS },
   });
 });
 
@@ -48,6 +50,13 @@ export const PUT = route(async (req) => {
           const v = p.types[t.id];
           setSetting(`prompt.type.${t.id}`, typeof v === "string" && v.trim() ? v : null);
         }
+  }
+  if (b.mannequinPrompts && typeof b.mannequinPrompts === "object") {
+    for (const k of Object.keys(DEFAULT_MANNEQUIN_PROMPTS)) {
+      if (!(k in b.mannequinPrompts)) continue;
+      const v = b.mannequinPrompts[k];
+      setSetting(`prompt.mannequin.${k}`, typeof v === "string" && v.trim() ? v.slice(0, 20000) : null);
+    }
   }
   return json({ ok: true });
 });

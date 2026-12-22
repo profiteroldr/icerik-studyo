@@ -187,7 +187,7 @@ export function updateJob(id: number, fields: Partial<Record<keyof Job, unknown>
     .run(...vals, id);
 }
 
-export type Mannequin = { id: number; name: string; description: string; notes: string; created_at: string };
+export type Mannequin = { id: number; name: string; description: string; notes: string; spec: string; status: string; step: string; error: string; created_at: string };
 export type MannequinImage = { id: number; mannequin_id: number; role: string; file: string; width: number; height: number; created_at: string };
 
 export function getMannequin(id: number | null | undefined): Mannequin | null {

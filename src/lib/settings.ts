@@ -1,3 +1,4 @@
+import { DEFAULT_MANNEQUIN_PROMPTS, type MannequinPromptKey } from "./mannequinPrompts";
 import { getDb } from "./db";
 import { CONTENT_TYPES, ContentType, DEFAULT_SYSTEM_PROMPT, DEFAULT_TYPE_PROMPTS } from "./content";
 
@@ -59,6 +60,12 @@ export function getModelSettings(profileId?: number | null): ModelSettings {
     profileId: p.id,
     profileName: p.name,
   };
+}
+
+export function getMannequinPrompts(): Record<MannequinPromptKey, string> {
+  const out = {} as Record<MannequinPromptKey, string>;
+  for (const k of Object.keys(DEFAULT_MANNEQUIN_PROMPTS) as MannequinPromptKey[]) out[k] = getSetting(`prompt.mannequin.${k}`) ?? DEFAULT_MANNEQUIN_PROMPTS[k];
+  return out;
 }
 
 export function getPrompts() {

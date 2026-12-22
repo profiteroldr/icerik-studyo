@@ -10,7 +10,8 @@ type Settings = {
   models: { textProviderId: number | null; textModel: string; imageProviderId: number | null; imageModel: string };
   gen: { reasoning: string; sendImages: boolean; imageSize: string; qc: boolean; enhance: boolean; styleImage: boolean; formatRetry: boolean };
   prompts: { system: string; types: Record<string, string> };
-  defaults: { system: string; types: Record<string, string> };
+  mannequinPrompts: Record<string, string>;
+  defaults: { system: string; types: Record<string, string>; mannequin: Record<string, string> };
 };
 type Msg = { t: "ok" | "err"; m: string } | null;
 
@@ -247,6 +248,54 @@ function Prompts({ settings, reload }: { settings: Settings; reload: () => void 
   );
 }
 
+// ---------------- mannequin creation templates ----------------
+
+const MANNEQUIN_TEMPLATE_LABELS: [string, string][] = [
+  ["master", "1. Master Model Identity (ana kimlik – [GENDER], [AGE …] gibi alanlar “Manken yarat” formundan doldurulur)"],
+  ["turnaround", "2. Full Body Turnaround Sheet (360° vücut)"],
+  ["face", "3. Facial Reference Sheet (yüz açıları)"],
+  ["expressions", "4. Expression Sheet (ifadeler)"],
+];
+
+function MannequinPrompts({ settings, reload }: { settings: Settings; reload: () => void }) {
+  const [vals, setVals] = useState(settings.mannequinPrompts);
+  const [open, setOpen] = useState(false);
+  async function save() {
+    try {
+      await api("/api/settings", { method: "PUT", body: { mannequinPrompts: vals } });
+      notify("Manken yaratma şablonları kaydedildi.", "ok");
+      reload();
+    } catch (e) {
+      notify((e as Error).message, "err");
+    }
+  }
+  return (
+    <div className="card stack">
+      <div className="row between">
+        <h2 style={{ margin: 0 }}>Manken yaratma şablonları</h2>
+        <button className="btn small" onClick={() => setOpen(!open)}>{open ? "Gizle" : "Düzenle"}</button>
+      </div>
+      <div className="muted small">“Manken yarat” bu dört istemi sırayla görsel modeline gönderir; her görsel bir öncekini referans alır.</div>
+      {open && (
+        <>
+          {MANNEQUIN_TEMPLATE_LABELS.map(([k, label]) => (
+            <label className="field" key={k}>
+              <span className="row between">
+                {label}
+                <button className="btn small" onClick={() => setVals({ ...vals, [k]: settings.defaults.mannequin[k] })}>Varsayılana dön</button>
+              </span>
+              <textarea value={vals[k] ?? ""} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} rows={12} className="mono" />
+            </label>
+          ))}
+          <div className="row">
+            <button className="btn primary" onClick={save}>Kaydet</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ---------------- account & backup ----------------
 
 function Account() {
@@ -334,6 +383,7 @@ export default function SettingsView() {
       <ProfilesCard providers={providers} />
       <GenSettingsCard settings={settings} reload={reload} />
       <Prompts settings={settings} reload={reload} />
+      <MannequinPrompts settings={settings} reload={reload} />
       <Account />
       <Backup />
     </div>

@@ -15,16 +15,48 @@ export default function MannequinEditor({ id }: { id: number }) {
   const [msg, setMsg] = useState<{ t: "ok" | "err"; m: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
+  const load = (keepDraft = false) =>
     api<Mannequin>(`/api/mannequins/${id}`)
       .then((r) => {
-        setM(r);
+        // While polling, keep what the user is typing (name/notes/description) and refresh only status + images.
+        setM((cur) => (keepDraft && cur ? { ...cur, status: r.status, step: r.step, error: r.error, description: cur.description || r.description } : r));
         setImages(r.images ?? []);
         const used = new Set((r.images ?? []).map((i) => i.role));
         setRole(MANNEQUIN_ROLES.find((x) => !used.has(x.id))?.id ?? "other");
+        return r;
       })
       .catch((e) => notify(e.message, "err"));
+  useEffect(() => {
+    load();
   }, [id]);
+  const creating = m?.status === "creating";
+  useEffect(() => {
+    if (!creating) return;
+    const t = setInterval(async () => {
+      const r = await load(true);
+      if (r && r.status !== "creating") {
+        if (r.status === "failed") notify(r.error || "Manken oluşturma yarım kaldı.", "err");
+        else notify("Manken hazır: 4 referans görsel üretildi ve görünüm tanımı çıkarıldı.", "ok");
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, [creating]);
+
+  /** Regenerate sheets of a created mannequin (missing ones, or specific roles). */
+  async function regenerate(roles?: string[]) {
+    if (roles?.includes("full") && images.some((i) => i.role !== "full")) {
+      const all = await ask("Ana kimlik değişirse diğer görseller eski kişiyi gösterir. Dört görselin hepsi yeniden üretilsin mi? (4 görsel maliyeti)", { okLabel: "Hepsini yeniden üret" });
+      if (!all) return;
+      roles = ["full", "turnaround", "face", "expressions"];
+    }
+    try {
+      const r = await api<Mannequin>(`/api/mannequins/${id}/generate`, { body: { roles } });
+      setM((cur) => (cur ? { ...cur, status: r.status, step: r.step, error: r.error } : r));
+      notify("Görsel üretimi başladı.", "info");
+    } catch (e) {
+      notify((e as Error).message, "err");
+    }
+  }
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -99,6 +131,17 @@ export default function MannequinEditor({ id }: { id: number }) {
         </div>
       </div>
       {msg && <div className={`msg ${msg.t}`} style={{ marginBottom: 12 }}>{msg.m}</div>}
+      {creating && (
+        <div className="msg info" style={{ marginBottom: 12 }}>
+          <strong>Manken oluşturuluyor…</strong> {m.step} <span className="muted small">– sayfadan ayrılabilirsin, işlem arka planda sürer.</span>
+        </div>
+      )}
+      {m.status === "failed" && (
+        <div className="msg err row between" style={{ marginBottom: 12 }}>
+          <span>Oluşturma yarım kaldı: {m.error}</span>
+          {m.spec ? <button className="btn small" onClick={() => regenerate()}>Kalan görselleri üret</button> : null}
+        </div>
+      )}
 
       <div className="card stack">
         <div className="grid2">
@@ -120,15 +163,26 @@ export default function MannequinEditor({ id }: { id: number }) {
             </label>
           </div>
         </div>
+        {m.spec && !creating && missing.length > 0 && m.status !== "failed" && (
+          <div className="row" style={{ gap: 8 }}>
+            <button className="btn small primary" onClick={() => regenerate()}>Eksik görselleri üret</button>
+          </div>
+        )}
+        {creating && images.length < 4 && (
+          <div className="muted small">Sıradaki görseller burada belirecek…</div>
+        )}
         {missing.length > 0 && <div className="msg info small">Önerilen eksik görseller: {missing.map((r) => r.label).join(", ")}. Dördü birlikte kimlik tutarlılığını artırır. Üretimde en fazla 4 görsel kullanılır (önce yüz açıları, sonra tam boy).</div>}
         <div className="mimgs">
           {images.map((img) => (
             <div key={img.id} className="mimg">
               <img src={fileUrl(img.file)} alt="" />
-              <div className="row" style={{ gap: 6, flexWrap: "nowrap" }}>
-                <select value={img.role} onChange={(e) => setImgRole(img, e.target.value)}>
-                  {MANNEQUIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                </select>
+              <select value={img.role} onChange={(e) => setImgRole(img, e.target.value)}>
+                {MANNEQUIN_ROLES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+              </select>
+              <div className="row" style={{ gap: 6 }}>
+                {m.spec && ["full", "turnaround", "face", "expressions"].includes(img.role) ? (
+                  <button className="btn small" style={{ flex: 1 }} onClick={() => regenerate([img.role])} disabled={creating} title="Bu görseli aynı tariften yeniden üret">Yeniden üret</button>
+                ) : null}
                 <button className="btn small danger" onClick={() => removeImg(img)}>Sil</button>
               </div>
             </div>
