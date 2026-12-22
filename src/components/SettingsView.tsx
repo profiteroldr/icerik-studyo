@@ -3,7 +3,7 @@ import { ask, notify } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import ProfilesCard from "./ProfilesCard";
-import { CONTENT_TYPES, IMAGE_SIZES, PROVIDER_TYPES, REASONING_LEVELS } from "@/lib/content";
+import { CONTENT_TYPES, contentTypeDisplay, IMAGE_SIZES, PROVIDER_TYPES, REASONING_LEVELS } from "@/lib/content";
 
 type Provider = { id: number; name: string; type: string; base_url: string; key_masked: string; last_text_model: string; last_image_model: string };
 type Settings = {
@@ -231,7 +231,7 @@ function Prompts({ settings, reload }: { settings: Settings; reload: () => void 
           {CONTENT_TYPES.map((t) => (
             <label className="field" key={t.id}>
               <span className="row between">
-                {t.label}
+                {contentTypeDisplay(t.id)}
                 <button className="btn small" onClick={() => setTypes({ ...types, [t.id]: settings.defaults.types[t.id] })}>Varsayılana dön</button>
               </span>
               <textarea value={types[t.id] ?? ""} onChange={(e) => setTypes({ ...types, [t.id]: e.target.value })} rows={3} />

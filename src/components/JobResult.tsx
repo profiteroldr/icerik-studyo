@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import type { Extras, Job, Plan } from "./types";
 import ExtrasFields from "./ExtrasFields";
-import { ASPECTS, aspectInfo, compositionInfo, optLabel, POSES, contentTypeLabel, DISLIKE_REASONS, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, aspectInfo, compositionInfo, optLabel, POSES, contentTypeLabel, contentTypeDisplay, DISLIKE_REASONS, TEXT_POSITIONS } from "@/lib/content";
 
 function fullCaption(j: { caption: string; hashtags: string[] }) {
   return [j.caption.trim(), j.hashtags.join(" ")].filter(Boolean).join("\n\n");
@@ -436,7 +436,7 @@ export default function JobResult({
       )}
       <div className="row between">
         <div className="muted small">
-          #{job.id} · {fmtDate(job.created_at)} · {contentTypeLabel(job.content_type)} · {job.aspect} · Maliyet: {money(job.cost)}
+          #{job.id} · {fmtDate(job.created_at)} · {contentTypeDisplay(job.content_type)} · {job.aspect} · Maliyet: {money(job.cost)}
           {job.profile_name && <> · Profil: {job.profile_name}</>}
           {job.composition && job.composition !== "auto" && <> · {compositionInfo(job.composition).label}</>}
           {job.series_index && <> · Seri #{job.series_index}</>}

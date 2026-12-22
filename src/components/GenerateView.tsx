@@ -11,7 +11,7 @@ import MannequinSection from "./MannequinSection";
 import ImportModal, { ImportResult } from "./ImportModal";
 import PlanPicker from "./PlanPicker";
 import NoteBar from "./NoteBar";
-import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_GROUPS, CONTENT_TYPES, contentGroupOf, contentTypeDisplay, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
 
 type FullBusiness = Business & { assets: Asset[] };
 
@@ -220,6 +220,11 @@ export default function GenerateView() {
     }
   }
 
+  // Satış + an entered discount → "İndirim / Kampanya" automatically.
+  useEffect(() => {
+    if (contentType === "reklam" && extras.discount?.trim()) setContentType("kampanya");
+  }, [extras.discount, contentType]);
+
   /** A format fills type/size/layout/text position from the example post and folds the settings away. */
   function pickFormat(id: number | null) {
     setFormatId(id);
@@ -394,7 +399,7 @@ export default function GenerateView() {
                     <span>
                       <strong>Ayarlar</strong>{" "}
                       <span className="muted small">
-                        – formattan geldi: {CONTENT_TYPES.find((c) => c.id === contentType)?.label} · {aspect} · {COMPOSITIONS.find((c) => c.id === composition)?.label}
+                        – formattan geldi: {contentTypeDisplay(contentType)} · {aspect} · {COMPOSITIONS.find((c) => c.id === composition)?.label}
                       </span>
                     </span>
                     <span className="muted">{settingsOpen ? "▴" : "▾"}</span>
@@ -403,17 +408,33 @@ export default function GenerateView() {
                 {(!format || settingsOpen) && (
                   <>
                 <div>
-                  <h2>İçerik türü</h2>
+                  <h2>İçerik amacı</h2>
                   <div className="seg">
-                    {CONTENT_TYPES.map((c) => (
-                      <button key={c.id} className={contentType === c.id ? "on" : ""} onClick={() => setContentType(c.id)}>
-                        {c.label}
+                    {CONTENT_GROUPS.map((g) => (
+                      <button key={g.id} className={contentGroupOf(contentType).id === g.id ? "on" : ""} onClick={() => contentGroupOf(contentType).id !== g.id && setContentType(g.subs[0].type)}>
+                        {g.label}
                       </button>
                     ))}
                   </div>
-                  {CONTENT_TYPES.find((c) => c.id === contentType) && (
-                    <div className="typenote">{CONTENT_TYPES.find((c) => c.id === contentType)!.desc}</div>
-                  )}
+                  {(() => {
+                    const g = contentGroupOf(contentType);
+                    const sub = g.subs.find((x) => x.type === contentType);
+                    return (
+                      <div className="typenote">
+                        {g.desc}
+                        {g.subs.length > 1 && (
+                          <div className="subseg">
+                            {g.subs.map((x) => (
+                              <button key={x.type} type="button" className={contentType === x.type ? "on" : ""} onClick={() => setContentType(x.type)}>
+                                {x.label}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {sub?.desc ? <div className="muted small" style={{ marginTop: 6 }}>{sub.desc}</div> : null}
+                      </div>
+                    );
+                  })()}
                 </div>
                 <div>
                   <h2>Boyut</h2>

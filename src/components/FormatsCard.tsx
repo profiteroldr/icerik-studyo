@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import { ask, notify } from "./Dialogs";
 import type { Format } from "./types";
-import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_GROUPS, contentTypeDisplay, TEXT_POSITIONS } from "@/lib/content";
 
 const lbl = <T extends { id: string; label: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.label ?? id;
 
@@ -100,7 +100,7 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
             <img src={fileUrl(f.file)} alt="" />
             <strong className="small">{f.name}{f.full_design ? <em className="fmtbadge" style={{ marginLeft: 6 }}>Tam tasarım</em> : null}</strong>
             <div className="muted small">
-              {f.status === "pending" ? "İnceleniyor…" : f.status === "failed" ? "İncelenemedi – yeniden dene" : `${lbl(CONTENT_TYPES, f.content_type).split(" /")[0]} · ${f.aspect}`}
+              {f.status === "pending" ? "İnceleniyor…" : f.status === "failed" ? "İncelenemedi – yeniden dene" : `${contentTypeDisplay(f.content_type)} · ${f.aspect}`}
             </div>
           </div>
         ))}
@@ -118,9 +118,13 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
               <input value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} />
             </label>
             <label className="field">
-              <span>İçerik türü</span>
+              <span>İçerik amacı</span>
               <select value={edit.content_type} onChange={(e) => setEdit({ ...edit, content_type: e.target.value })}>
-                {CONTENT_TYPES.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                {CONTENT_GROUPS.map((g) => (
+                  <optgroup key={g.id} label={g.label}>
+                    {g.subs.map((x) => <option key={x.type} value={x.type}>{contentTypeDisplay(x.type)}</option>)}
+                  </optgroup>
+                ))}
               </select>
             </label>
             <label className="field">

@@ -27,6 +27,47 @@ export const CONTENT_TYPES = [
 ] as const;
 export type ContentType = (typeof CONTENT_TYPES)[number]["id"];
 
+/**
+ * UI grouping of content types by purpose (v14). The stored/prompt types stay the same:
+ * Satış → reklam | kampanya, Tanıtım → tanitim | bilgi, Özel Gün → ozel_gun.
+ */
+export const CONTENT_GROUPS = [
+  {
+    id: "satis",
+    label: "Satış",
+    desc: "Amaç ürünü sattırmak, mesaj ya da sipariş almak. Ürünün en güçlü faydası öne çıkar, net bir eylem çağrısı kullanılır.",
+    subs: [
+      { type: "reklam", label: "Normal", desc: "Ürün odaklı, temiz reklam görünümü (ör. “Hemen sipariş ver”)." },
+      { type: "kampanya", label: "İndirim / Kampanya", desc: "Öne çıkan fırsattır; aciliyet hissi verir. İndirim oranını Grafik öğelere, tarih ve koşulları nota yaz – sistem uydurmaz." },
+    ],
+  },
+  {
+    id: "tanitim",
+    label: "Tanıtım",
+    desc: "Satış baskısı olmadan anlatmak: ürün, marka ya da takipçiye faydalı bir bilgi. Eylem çağrısı yumuşaktır.",
+    subs: [
+      { type: "tanitim", label: "Ürün / Marka", desc: "Özellikler, kullanım alanı ve kalite anlatılır; katalog / yaşam tarzı hissi (ör. “Koleksiyonu keşfet”)." },
+      { type: "bilgi", label: "Bilgi / İpucu", desc: "İpucu, öneri ya da merak edilenler; başlık bir bilgi veya soru içerir, sonda nazik bir yönlendirme yapılır." },
+    ],
+  },
+  {
+    id: "ozel_gun",
+    label: "Özel Gün",
+    desc: "Bayram, Anneler Günü, yılbaşı, Cuma gibi günler; satış dili yok, samimi ve saygılı ton. Hangi gün olduğunu nota yaz.",
+    subs: [{ type: "ozel_gun", label: "Özel Gün", desc: "" }],
+  },
+] as const;
+
+export function contentGroupOf(type: string) {
+  return CONTENT_GROUPS.find((g) => g.subs.some((s) => s.type === type)) ?? CONTENT_GROUPS[0];
+}
+/** "Satış · İndirim / Kampanya" style label for the UI (prompts keep contentTypeLabel). */
+export function contentTypeDisplay(type: string) {
+  const g = contentGroupOf(type);
+  const sub = g.subs.find((s) => s.type === type);
+  return g.subs.length > 1 && sub ? `${g.label} · ${sub.label}` : g.label;
+}
+
 export const ASPECTS = [
   { id: "3:4", label: "3:4 · Gönderi", w: 1080, h: 1440 },
   { id: "4:5", label: "4:5 · Gönderi", w: 1080, h: 1350 },

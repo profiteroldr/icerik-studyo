@@ -319,3 +319,6 @@ input.warn { border-color: #d97706; }
 .fmtpick button.on { border-color: var(--accent); background: var(--accent-soft); outline: 2px solid var(--accent); }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; width: 100%; font: inherit; background: none; border: none; padding: 0; cursor: pointer; text-align: left; }
 .fmtbadge { font-style: normal; font-size: 10.5px; font-weight: 600; color: #7a4d00; background: #fff1d6; border-radius: 999px; padding: 1px 7px; align-self: flex-start; }
+.subseg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.subseg button { font: inherit; font-size: 13px; border: 1px solid var(--line-strong); background: #fff; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+.subseg button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }

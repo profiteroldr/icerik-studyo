@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import JobResult from "./JobResult";
 import type { Business, Job } from "./types";
-import { contentTypeLabel } from "@/lib/content";
+import { contentTypeDisplay } from "@/lib/content";
 
 const PAGE = 48;
 
@@ -172,7 +172,7 @@ export default function ArchiveView() {
                   <span className={`badge ${j.status}`}>{j.status === "done" ? (j.rating === 1 ? "👍 " : j.rating === -1 ? "👎 " : "") + j.aspect : j.status === "failed" ? "Hata" : j.status === "awaiting" ? "Onay bekliyor" : "Sürüyor"}</span>
                 </div>
                 <div className="muted">
-                  {contentTypeLabel(j.content_type)}
+                  {contentTypeDisplay(j.content_type)}
                   {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : j.kind === "retext" ? " · metin" : j.kind === "resize" ? " · boyut" : ""}
                   {j.series_index ? ` · seri #${j.series_index}` : ""}
                   {j.qc && !j.qc.ok ? " · ⚠ kontrol" : ""} · {fmtDate(j.created_at)}
