@@ -31,6 +31,33 @@ export default function ArchiveView() {
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
+  const openIdx = open ? items.findIndex((j) => j.id === open) : -1;
+  /** Move to the previous/next content in the archive order (loads the next page at the end). */
+  async function go(dir: -1 | 1) {
+    if (openIdx < 0) return;
+    const next = openIdx + dir;
+    if (next < 0) return;
+    if (next < items.length) return setOpen(items[next].id);
+    if (items.length < total) {
+      const more = await load(items.length);
+      const id = more?.[0]?.id;
+      if (id) setOpen(id);
+    }
+  }
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (document.querySelector(".modal.dialog")) return; // an in-app confirm is open
+      if (e.key === "ArrowLeft") go(-1);
+      else if (e.key === "ArrowRight") go(1);
+      else if (e.key === "Escape") setOpen(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
   async function bulkDelete(ids: number[]) {
     if (!(await ask(`${ids.length} içerik kalıcı olarak silinsin mi? Bu işlem geri alınamaz.`, { danger: true }))) return;
     setDeleting(true);
@@ -76,8 +103,10 @@ export default function ArchiveView() {
         const r = await api<{ total: number; items: Job[] }>(`/api/jobs?${q}`);
         setTotal(r.total);
         setItems((prev) => (offset ? [...prev, ...r.items] : r.items));
+        return r.items;
       } catch (e) {
         setErr((e as Error).message);
+        return [] as Job[];
       }
     },
     [bid, qDebounced]
@@ -190,10 +219,23 @@ export default function ArchiveView() {
       )}
       {open && (
         <div className="modal-bg" onClick={() => setOpen(null)}>
+          {openIdx > 0 && (
+            <button type="button" className="navarrow left" title="Önceki (←)" aria-label="Önceki içerik" onClick={(e) => { e.stopPropagation(); go(-1); }}>‹</button>
+          )}
+          {(openIdx < items.length - 1 || items.length < total) && openIdx >= 0 && (
+            <button type="button" className="navarrow right" title="Sonraki (→)" aria-label="Sonraki içerik" onClick={(e) => { e.stopPropagation(); go(1); }}>›</button>
+          )}
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="row between" style={{ marginBottom: 14 }}>
-              <h2 style={{ margin: 0 }}>İçerik #{open}</h2>
-              <button className="btn small" onClick={() => setOpen(null)}>Kapat</button>
+              <h2 style={{ margin: 0 }}>
+                İçerik #{open}
+                {openIdx >= 0 && <span className="muted small" style={{ fontWeight: 400, marginLeft: 10 }}>{openIdx + 1} / {total}</span>}
+              </h2>
+              <div className="row" style={{ gap: 6 }}>
+                <button className="btn small" onClick={() => go(-1)} disabled={openIdx <= 0}>‹ Önceki</button>
+                <button className="btn small" onClick={() => go(1)} disabled={openIdx < 0 || (openIdx >= items.length - 1 && items.length >= total)}>Sonraki ›</button>
+                <button className="btn small" onClick={() => setOpen(null)}>Kapat</button>
+              </div>
             </div>
             <div style={{ maxWidth: 560, margin: "0 auto" }}>
               <JobResult

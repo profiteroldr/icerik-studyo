@@ -322,3 +322,8 @@ input.warn { border-color: #d97706; }
 .subseg { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .subseg button { font: inherit; font-size: 13px; border: 1px solid var(--line-strong); background: #fff; border-radius: 999px; padding: 5px 12px; cursor: pointer; }
 .subseg button.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.navarrow { position: fixed; top: 50%; transform: translateY(-50%); z-index: 51; width: 52px; height: 52px; border-radius: 50%; border: none; background: rgba(255,255,255,.92); color: #1f2430; font-size: 34px; line-height: 1; cursor: pointer; box-shadow: 0 6px 20px rgba(0,0,0,.25); display: grid; place-items: center; padding-bottom: 4px; }
+.navarrow:hover { background: #fff; }
+.navarrow.left { left: max(12px, calc(50% - 560px)); }
+.navarrow.right { right: max(12px, calc(50% - 560px)); }
+@media (max-width: 1200px) { .navarrow.left { left: 8px; } .navarrow.right { right: 8px; } }
