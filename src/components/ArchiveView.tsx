@@ -231,11 +231,7 @@ export default function ArchiveView() {
                 İçerik #{open}
                 {openIdx >= 0 && <span className="muted small" style={{ fontWeight: 400, marginLeft: 10 }}>{openIdx + 1} / {total}</span>}
               </h2>
-              <div className="row" style={{ gap: 6 }}>
-                <button className="btn small" onClick={() => go(-1)} disabled={openIdx <= 0}>‹ Önceki</button>
-                <button className="btn small" onClick={() => go(1)} disabled={openIdx < 0 || (openIdx >= items.length - 1 && items.length >= total)}>Sonraki ›</button>
-                <button className="btn small" onClick={() => setOpen(null)}>Kapat</button>
-              </div>
+              <button className="btn small" onClick={() => setOpen(null)}>Kapat</button>
             </div>
             <div style={{ maxWidth: 560, margin: "0 auto" }}>
               <JobResult
