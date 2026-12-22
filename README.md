@@ -178,7 +178,7 @@ Amaç: daha az token, daha az boşa giden görsel, daha sağlıklı sonuç.
 **İçerik üretimi**
 - İşletme seç → ürün ve model görsellerini seç/yükle → içerik türü → not → boyut → **İçerik Üret**
 - İçerik türleri: Reklam, Tanıtım, Bilgi, Kampanya / İndirim, Özel Gün
-- Boyutlar: 3:4 (varsayılan, 1080×1440), 4:5 (1080×1350), 1:1 (1080×1080), 9:16 (1080×1920)
+- Boyutlar: 4:5 (varsayılan, 1080×1350), 3:4 (1080×1440), 1:1 (1080×1080), 9:16 (1080×1920)
 - Görsel üstü metin: **Sistem bassın** (önerilen) / Yapay zekâ yazsın / Metin olmasın
 - Logo ve iletişim bilgisi için ayrı ayrı seçenek:
   - **Sistem üstüne yerleştirsin** – yapay zekâ çizmez, sistem hatasız şekilde basar (önerilen)

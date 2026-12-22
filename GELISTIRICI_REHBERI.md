@@ -187,7 +187,7 @@ createJob / createSeries
 ## 8. Ana alan kavramları (sabitler `content.ts` içinde)
 
 - **İçerik türleri:** `reklam`, `tanitim`, `bilgi`, `kampanya`, `ozel_gun`. Her birinin Türkçe açıklaması (`desc`) ve varsayılan istemi vardır. Arayüzde amaca göre gruplanır (`CONTENT_GROUPS`): **Satış** (Normal = reklam, İndirim/Kampanya = kampanya), **Tanıtım** (Ürün/Marka = tanitim, Bilgi/İpucu = bilgi), **Özel Gün**. Ekranda `contentTypeDisplay` ("Satış · İndirim / Kampanya"), istemlerde `contentTypeLabel` kullanılır. Satış/Normal seçiliyken Grafik öğelerde indirim girilirse tür otomatik `kampanya` olur.
-- **Boyutlar:** 3:4 (1080×1440, varsayılan), 4:5, 1:1, 9:16.
+- **Boyutlar:** 4:5 (1080×1350, varsayılan), 3:4 (1080×1440), 1:1, 9:16.
 - **Metin modu:** `system` (sistem basar, hatasız), `ai` (yapay zekâ görselin içine yazar) ya da `none`. Konum: üst, orta ya da alt.
 - **Kompozisyonlar:** otomatik, stüdyo, flatlay, yaşam alanı, bölünmüş, minimal, detay. Her birinin İngilizce tarifi vardır.
 - **Grafik öğeler (`extras`):** fiyat etiketi, indirim rozeti, köşe şeridi (`RIBBONS`) ve çerçeve. **Sistem basar.** Görsel modeline yalnızca "şu köşeleri boş bırak" denir.

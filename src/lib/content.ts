@@ -69,19 +69,19 @@ export function contentTypeDisplay(type: string) {
 }
 
 export const ASPECTS = [
-  { id: "3:4", label: "3:4 · Gönderi", w: 1080, h: 1440 },
   { id: "4:5", label: "4:5 · Gönderi", w: 1080, h: 1350 },
+  { id: "3:4", label: "3:4 · Gönderi", w: 1080, h: 1440 },
   { id: "1:1", label: "1:1 · Kare", w: 1080, h: 1080 },
   { id: "9:16", label: "9:16 · Hikâye / Reels", w: 1080, h: 1920 },
 ] as const;
 export type Aspect = (typeof ASPECTS)[number]["id"];
 /** Closest supported aspect for an image size (used for uploaded formats). */
 export function nearestAspect(w: number, h: number): Aspect {
-  if (!w || !h) return "3:4";
+  if (!w || !h) return DEFAULT_ASPECT;
   const r = w / h;
   return ASPECTS.reduce((best, a) => (Math.abs(a.w / a.h - r) < Math.abs(best.w / best.h - r) ? a : best), ASPECTS[0] as (typeof ASPECTS)[number]).id;
 }
-export const DEFAULT_ASPECT: Aspect = "3:4";
+export const DEFAULT_ASPECT: Aspect = "4:5";
 
 export const PLACEMENT_MODES = [
   { id: "overlay", label: "Sistem üstüne yerleştirsin" },
