@@ -339,13 +339,13 @@ export default function JobResult({
       {job.qc && job.qc.ok && <div className="muted small">✓ Kalite kontrolü: belirgin sorun bulunmadı.</div>}
       {job.children && job.children.length > 0 && (
         <div>
-          <h3>Diğer boyutlar</h3>
+          <h3>{job.kind === "resize" ? "Asıl görsel ve diğer boyutlar" : "Diğer boyutlar"}</h3>
           <div className="children">
             {job.children.map((c) => (
-              <div key={c.id} style={{ textAlign: "center" }}>
-                <img src={fileUrl(c.output_file)} alt="" onClick={() => onJobChange?.(c.id)} title="Aç" />
-                <div className="muted small">{c.aspect}</div>
-              </div>
+              <button key={c.id} type="button" className={`childbtn ${c.original ? "orig" : ""}`} onClick={() => onJobChange?.(c.id)} title={c.original ? "Asıl görseli aç" : `${c.aspect} sürümünü aç`}>
+                <img src={fileUrl(c.output_file)} alt="" />
+                <span className="small">{c.original ? `Asıl görsel · ${c.aspect}` : c.aspect}</span>
+              </button>
             ))}
           </div>
         </div>

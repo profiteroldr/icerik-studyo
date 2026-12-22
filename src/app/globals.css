@@ -327,3 +327,9 @@ input.warn { border-color: #d97706; }
 .navarrow.left { left: max(12px, calc(50% - 560px)); }
 .navarrow.right { right: max(12px, calc(50% - 560px)); }
 @media (max-width: 1200px) { .navarrow.left { left: 8px; } .navarrow.right { right: 8px; } }
+.children { flex-wrap: wrap; }
+.childbtn { font: inherit; background: none; border: none; padding: 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); }
+.childbtn img { height: 90px; border-radius: 6px; border: 1px solid var(--line); }
+.childbtn:hover img { border-color: var(--accent); }
+.childbtn.orig img { border: 2px solid var(--accent); }
+.childbtn.orig span { color: var(--accent); font-weight: 600; }

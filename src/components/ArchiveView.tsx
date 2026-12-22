@@ -1,6 +1,6 @@
 "use client";
 import { ask, notify } from "./Dialogs";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import JobResult from "./JobResult";
 import type { Business, Job } from "./types";
@@ -31,7 +31,11 @@ export default function ArchiveView() {
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const openIdx = open ? items.findIndex((j) => j.id === open) : -1;
+  // A size version opened from inside the viewer isn't in the grid: keep arrows relative to the last grid item.
+  const lastIdx = useRef(-1);
+  const foundIdx = open ? items.findIndex((j) => j.id === open) : -1;
+  if (foundIdx >= 0) lastIdx.current = foundIdx;
+  const openIdx = foundIdx >= 0 ? foundIdx : open ? lastIdx.current : -1;
   /** Move to the previous/next content in the archive order (loads the next page at the end). */
   async function go(dir: -1 | 1) {
     if (openIdx < 0) return;

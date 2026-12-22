@@ -55,7 +55,7 @@ export type Job = {
   format_name?: string | null;
   full_design?: number;
   styling: Styling;
-  children?: { id: number; aspect: string; output_file: string }[];
+  children?: { id: number; aspect: string; output_file: string; kind?: string; original?: boolean }[];
   series?: { id: number; series_index: number; status: string }[];
   note: string;
   revise_note: string;

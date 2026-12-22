@@ -8,9 +8,16 @@ type Ctx = { params: Promise<{ id: string }> };
 export const GET = route<Ctx>(async (_req, { params }) => {
   const job = getJob(intParam((await params).id));
   if (!job) throw new HttpError(404, "İçerik bulunamadı.");
-  const children = getDb()
-    .prepare("SELECT id, aspect, output_file FROM jobs WHERE parent_id = ? AND kind = 'resize' AND status = 'done' ORDER BY id")
-    .all(job.id);
+  // Size versions belong together: an original lists its resizes; a resize lists the original + its siblings.
+  const sizes = getDb().prepare("SELECT id, aspect, output_file, kind FROM jobs WHERE parent_id = ? AND kind = 'resize' AND status = 'done' ORDER BY id");
+  let children: { id: number; aspect: string; output_file: string; kind: string; original?: boolean }[];
+  if (job.kind === "resize" && job.parent_id) {
+    const parent = getDb().prepare("SELECT id, aspect, output_file, kind FROM jobs WHERE id = ? AND output_file IS NOT NULL").get(job.parent_id) as
+      | { id: number; aspect: string; output_file: string; kind: string }
+      | undefined;
+    const siblings = (sizes.all(job.parent_id) as typeof children).filter((c) => c.id !== job.id);
+    children = [...(parent ? [{ ...parent, original: true }] : []), ...siblings];
+  } else children = sizes.all(job.id) as typeof children;
   const series = job.series_id
     ? getDb().prepare("SELECT id, series_index, status FROM jobs WHERE series_id = ? ORDER BY series_index").all(job.series_id)
     : [];
