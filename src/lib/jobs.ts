@@ -401,6 +401,8 @@ function textRulesBlock(job: Job): string {
   if (r.headline_upper) lines.push("- Başlık tamamen BÜYÜK HARF yazılacak.");
   if (r.subtext_max_words) lines.push(`- Destek metni (subtext) en fazla ${r.subtext_max_words} kelime.`);
   if (r.cta_options?.length) lines.push(`- CTA yalnızca şunlardan biri olabilir: ${r.cta_options.map((c) => `"${c}"`).join(", ")}.`);
+  if (r.cta_fixed) lines.push(`- CTA (buton yazısı) kullanıcı tarafından belirlendi: "${r.cta_fixed}". cta alanına AYNEN bunu yaz.`);
+  if (r.cta_none) lines.push("- Bu içerikte buton/CTA OLMAYACAK: cta alanını boş bırak; image_prompt'ta buton isteme.");
   if (r.caption_structure) lines.push(`- Açıklama (caption) yapısı: ${r.caption_structure}`);
   if (r.fixed_hashtags?.length)
     lines.push(`- Şu hashtag'ler sabit ve listede ilk sırada olacak: ${r.fixed_hashtags.join(" ")}; kalan ${Math.max(0, 5 - r.fixed_hashtags.length)} hashtag'i sen seç (toplam 5).`);
@@ -431,6 +433,10 @@ export function applyTextRules(plan: Plan, job: Job): Plan {
     const hit = r.cta_options.find((c) => c.toLocaleLowerCase("tr") === p.cta.trim().toLocaleLowerCase("tr"));
     p.cta = hit ?? r.cta_options[0];
   }
+  if (job.text_mode !== "none") {
+    if (r.cta_fixed) p.cta = r.cta_fixed;
+    else if (r.cta_none) p.cta = "";
+  }
   if (r.fixed_hashtags?.length) {
     const fixed = r.fixed_hashtags.slice(0, 5);
     const low = new Set(fixed.map((h) => h.toLocaleLowerCase("tr")));
@@ -451,7 +457,7 @@ export function validatePlan(plan: Plan, b: Business, textMode: string, job?: Jo
     if (!plan.headline) issues.push("Başlık (headline) boş.");
     if (!r.headline_max_words && !r.headline_template && words(plan.headline) > 7) issues.push("Başlık en fazla 6 kelime olmalı.");
     if (!r.subtext_max_words && words(plan.subtext) > 16) issues.push("Destek metni en fazla 14 kelime olmalı.");
-    if (words(plan.cta) > 5) issues.push("CTA en fazla 4 kelime olmalı.");
+    if (!r.cta_fixed && words(plan.cta) > 5) issues.push("CTA en fazla 4 kelime olmalı.");
   }
   const fields = { başlık: plan.headline, "destek metni": plan.subtext, cta: plan.cta, açıklama: plan.caption };
   for (const term of avoidTerms(b.avoid)) {
@@ -800,7 +806,7 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
     if (!list.length) throw new Error("Metin modeli seri planı döndürmedi.");
     const share = cost / n;
     ids.forEach((id, i) => {
-      const plan = list[i % list.length];
+      const plan = applyTextRules(list[i % list.length], getJob(id) ?? leader);
       updateJob(id, { plan, caption: plan.caption, hashtags: plan.hashtags, text_model: ms.textModel, cost: share });
     });
     for (const id of ids.slice(1)) {

@@ -3,6 +3,7 @@ import { ask, notify } from "./Dialogs";
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import type { Extras, Job, Plan } from "./types";
+import CtaPicker from "./CtaPicker";
 import ExtrasFields from "./ExtrasFields";
 import { ASPECTS, aspectInfo, compositionInfo, optLabel, POSES, contentTypeLabel, contentTypeDisplay, DISLIKE_REASONS, PANEL_SIDES, TEXT_POSITIONS } from "@/lib/content";
 
@@ -71,7 +72,7 @@ function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () =>
           <label className="field"><span>Başlık</span><input value={plan.headline} onChange={(e) => set("headline", e.target.value)} /></label>
           <div className="grid2">
             <label className="field"><span>Destek metni</span><input value={plan.subtext} onChange={(e) => set("subtext", e.target.value)} /></label>
-            <label className="field"><span>Eylem çağrısı (CTA)</span><input value={plan.cta} onChange={(e) => set("cta", e.target.value)} /></label>
+            <div className="field"><span>Buton yazısı (CTA)</span><CtaPicker value={plan.cta} onChange={(v) => set("cta", v)} /></div>
           </div>
           {(job.full_design || job.text_mode === "template" || (plan.items?.length ?? 0) > 0) && (
             <label className="field">
@@ -132,7 +133,7 @@ function RetextForm({ job, onDone }: { job: Job; onDone: (id: number) => void })
           <label className="field"><span>Başlık</span><input value={t.headline} onChange={(e) => setT({ ...t, headline: e.target.value })} /></label>
           <div className="grid2" style={{ marginTop: 8 }}>
             <label className="field"><span>Destek metni</span><input value={t.subtext} onChange={(e) => setT({ ...t, subtext: e.target.value })} /></label>
-            <label className="field"><span>CTA</span><input value={t.cta} onChange={(e) => setT({ ...t, cta: e.target.value })} /></label>
+            <div className="field"><span>Buton yazısı</span><CtaPicker value={t.cta} onChange={(v) => setT({ ...t, cta: v })} /></div>
           </div>
           {tpl && (
             <label className="field" style={{ marginTop: 8 }}>

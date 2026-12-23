@@ -542,6 +542,20 @@ export function cleanStyling(v: unknown): Styling {
 
 export const TYPE_EXAMPLE_MAX = 6;
 
+/** Ready button texts (v16); "Diğer" lets the user type their own. */
+export const CTA_PRESETS = [
+  "Hemen İncele",
+  "Sipariş Ver",
+  "WhatsApp'tan Yaz",
+  "Bilgi Al",
+  "Numune İste",
+  "Hemen Ara",
+  "Fiyat Al",
+  "Mağazamıza Bekleriz",
+  "Fırsatı Kaçırma",
+  "Detaylar Profilde",
+] as const;
+
 // ---------- v12: formats ----------
 
 export type TextRules = {
@@ -550,6 +564,9 @@ export type TextRules = {
   headline_upper?: boolean;
   subtext_max_words?: number;
   cta_options?: string[];
+  /** v16: button text chosen by the user ("" + cta_none = no button). */
+  cta_fixed?: string;
+  cta_none?: boolean;
   caption_structure?: string;
   fixed_hashtags?: string[];
 };
@@ -576,6 +593,9 @@ export function cleanTextRules(v: unknown): TextRules {
   if (sw) r.subtext_max_words = sw;
   const cta = list(o.cta_options, 8, 40);
   if (cta.length) r.cta_options = cta;
+  const cf = str(o.cta_fixed, 40);
+  if (cf) r.cta_fixed = cf;
+  else if (o.cta_none === true) r.cta_none = true;
   const cs = typeof o.caption_structure === "string" ? o.caption_structure.trim().slice(0, 600) : "";
   if (cs) r.caption_structure = cs;
   const tags = list(o.fixed_hashtags, 4, 40, /[\s,]+/)

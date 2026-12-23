@@ -1,5 +1,5 @@
 import { HttpError, json, route } from "@/lib/http";
-import { ASPECTS, cleanExtras, cleanStyling, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, cleanTextPlace } from "@/lib/content";
+import { ASPECTS, cleanExtras, cleanStyling, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, cleanTextPlace, cleanTextRules } from "@/lib/content";
 import { getAsset, getBusiness, getFormat, getJob, getMannequin } from "@/lib/repo";
 import { createJob, createSeries } from "@/lib/jobs";
 import { getGenSettings, getModelSettings, getProfileRow } from "@/lib/settings";
@@ -53,6 +53,9 @@ export const POST = route(async (req) => {
   if (!ms.textModel || !ms.textProviderId) throw new HttpError(400, `"${ms.profileName}" profilinde metin modeli eksik.`);
   if (b.auto_approve && (!ms.imageModel || !ms.imageProviderId)) throw new HttpError(400, `"${ms.profileName}" profilinde görsel modeli eksik.`);
   // Plan source: new AI plan, an archived plan as-is ("copy"), or an archived plan as an example ("reference").
+  // Button text: "" = AI decides, "-" = no button, anything else = exactly this text.
+  const ctaIn = typeof b.cta === "string" ? b.cta.trim() : "";
+  const textRules = cleanTextRules(ctaIn === "-" ? { cta_none: true } : { cta_fixed: ctaIn });
   const planSource: "ai" | "copy" | "reference" = b.plan_source === "copy" || b.plan_source === "reference" ? b.plan_source : "ai";
   let refJobId: number | null = null;
   let copiedPlan = null;
@@ -61,6 +64,8 @@ export const POST = route(async (req) => {
     if (!ref?.plan || ref.kind !== "full") throw new HttpError(400, "Seçilen plan bulunamadı.");
     refJobId = ref.id;
     if (planSource === "copy") copiedPlan = { ...ref.plan, caption: ref.caption || ref.plan.caption, hashtags: ref.hashtags.length ? ref.hashtags : ref.plan.hashtags };
+    if (copiedPlan && textRules.cta_fixed) copiedPlan.cta = textRules.cta_fixed;
+    else if (copiedPlan && textRules.cta_none) copiedPlan.cta = "";
   }
   const seriesCount = planSource === "copy" ? 1 : Math.max(1, Math.min(6, Number(b.series_count) || 1));
   const input = {
@@ -89,6 +94,7 @@ export const POST = route(async (req) => {
     fidelity: format ? "strict" : "guided",
     strict_retry: !!format && getGenSettings().formatRetry,
     full_design: !!format?.full_design,
+    text_rules: textRules,
   };
   if (seriesCount > 1) {
     const ids = createSeries({ ...input, kind: "full" }, seriesCount);

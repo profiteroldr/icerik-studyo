@@ -6,6 +6,7 @@ import { api, fileUrl, storageGet, storageSet } from "./api";
 import AssetPicker from "./AssetPicker";
 import JobResult from "./JobResult";
 import type { Asset, Business, Extras, Format, Job, PlanItem, Profile, Styling } from "./types";
+import CtaPicker from "./CtaPicker";
 import ExtrasFields from "./ExtrasFields";
 import MannequinSection from "./MannequinSection";
 import ImportModal, { ImportResult } from "./ImportModal";
@@ -28,6 +29,8 @@ export default function GenerateView() {
   const [logoId, setLogoId] = useState<number | null>(null);
   const [textMode, setTextMode] = useState("system");
   const [textPos, setTextPos] = useState("ust");
+  const [cta, setCta] = useState("");
+  const [ctaKey, setCtaKey] = useState(0);
   const [autoApprove, setAutoApprove] = useState(false);
   const [jobId, setJobId] = useState<number | null>(null);
   const [seriesIds, setSeriesIds] = useState<number[]>([]);
@@ -117,6 +120,8 @@ export default function GenerateView() {
     if (d.aspect) setAspect(d.aspect);
     if (d.text_mode) setTextMode(d.text_mode);
     if (d.text_position) setTextPos(d.text_position);
+    setCta(d.cta ?? "");
+    setCtaKey((k) => k + 1);
     if (d.logo_mode) setLogoMode(hasLogo ? d.logo_mode : "none");
     if (d.contact_mode) setContactMode(hasContact ? d.contact_mode : "none");
     if (typeof d.auto_approve === "boolean") setAutoApprove(d.auto_approve);
@@ -198,6 +203,7 @@ export default function GenerateView() {
           asset_ids: selected,
           text_mode: textMode,
           text_position: textPos,
+          cta: textMode === "none" ? "" : cta,
           auto_approve: autoApprove,
           profile_id: profileId,
           composition,
@@ -263,6 +269,7 @@ export default function GenerateView() {
             aspect,
             text_mode: textMode,
             text_position: textPos,
+            cta,
             logo_mode: logoMode,
             contact_mode: contactMode,
             profile_id: profileId,
@@ -545,6 +552,12 @@ export default function GenerateView() {
                   )}
                 </div>
                   </>
+                )}
+                {textMode !== "none" && (
+                  <div className="field">
+                    <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>Buton yazısı</span>
+                    <CtaPicker key={`${biz.id}-${ctaKey}`} value={cta} onChange={setCta} auto />
+                  </div>
                 )}
                 <label className="field">
                   <span>Not (isteğe bağlı)</span>

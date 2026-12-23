@@ -36,6 +36,7 @@ export function businessFields(b: Record<string, unknown>) {
     if (isOneOf(PLACEMENT_MODES, d.contact_mode)) o.contact_mode = d.contact_mode;
     if (Number.isInteger(Number(d.profile_id)) && Number(d.profile_id) > 0) o.profile_id = Number(d.profile_id);
     if (typeof d.auto_approve === "boolean") o.auto_approve = d.auto_approve;
+    if (typeof d.cta === "string" && d.cta.trim()) o.cta = d.cta.replace(/\s+/g, " ").trim().slice(0, 40);
     if (isOneOf(COMPOSITIONS, d.composition)) o.composition = d.composition;
     if (Number.isInteger(Number(d.mannequin_id)) && Number(d.mannequin_id) > 0) o.mannequin_id = Number(d.mannequin_id);
     if (d.styling && typeof d.styling === "object") {

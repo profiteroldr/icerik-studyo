@@ -73,6 +73,7 @@ export type Job = {
 };
 
 export type BusinessDefaults = Partial<{
+  cta: string;
   content_type: string;
   aspect: string;
   text_mode: string;
