@@ -329,9 +329,47 @@ function Account() {
   );
 }
 
+type AutoBackup = { auto: boolean; keep: number; last: string | null; list: { name: string; size: number; created_at: string }[] };
+
 function Backup() {
   const [msg, setMsg] = useState<Msg>(null);
   const [busy, setBusy] = useState(false);
+  const [ab, setAb] = useState<AutoBackup | null>(null);
+  const [abBusy, setAbBusy] = useState(false);
+  useEffect(() => {
+    api<AutoBackup>("/api/backups").then(setAb).catch(() => {});
+  }, []);
+  async function saveAuto(patch: Partial<AutoBackup>) {
+    try {
+      const r = await api<AutoBackup>("/api/backups", { method: "PUT", body: patch });
+      setAb(r);
+      notify("Otomatik yedek ayarı kaydedildi.", "ok");
+    } catch (e) {
+      notify((e as Error).message, "err");
+    }
+  }
+  async function backupNow() {
+    setAbBusy(true);
+    try {
+      const r = await api<AutoBackup & { name: string }>("/api/backups", { method: "POST" });
+      setAb(r);
+      notify(`Yedek alındı: ${r.name}`, "ok");
+    } catch (e) {
+      notify((e as Error).message, "err");
+    } finally {
+      setAbBusy(false);
+    }
+  }
+  async function removeBackup(name: string) {
+    if (!(await ask(`${name} silinsin mi?`, { danger: true, okLabel: "Sil" }))) return;
+    try {
+      await api(`/api/backups/${name}`, { method: "DELETE" });
+      setAb((x) => (x ? { ...x, list: x.list.filter((b) => b.name !== name) } : x));
+      notify("Yedek silindi.", "ok");
+    } catch (e) {
+      notify((e as Error).message, "err");
+    }
+  }
   async function restore(file: File | undefined) {
     if (!file) return;
     if (!(await ask("Mevcut tüm veriler silinip yedekteki verilerle değiştirilecek. Devam edilsin mi?", { danger: true, okLabel: "Geri yükle" }))) return;
@@ -349,6 +387,7 @@ function Backup() {
       setBusy(false);
     }
   }
+  const mb = (n: number) => (n / 1024 / 1024).toFixed(n > 10 * 1024 * 1024 ? 0 : 1) + " MB";
   return (
     <div className="card stack">
       <h2>Yedekleme</h2>
@@ -360,6 +399,46 @@ function Backup() {
         </label>
       </div>
       <div className="muted small">Yedek; işletmeleri, görselleri, üretilen içerikleri, ayarları ve şifreli API anahtarlarını içerir. Güvenli bir yerde saklayın.</div>
+      {ab && (
+        <div className="stack" style={{ gap: 8, borderTop: "1px solid var(--line, #e5e5e5)", paddingTop: 12 }}>
+          <h3 style={{ margin: 0 }}>Otomatik yedek</h3>
+          <div className="row" style={{ gap: 12 }}>
+            <label className="check">
+              <input type="checkbox" checked={ab.auto} onChange={(e) => saveAuto({ auto: e.target.checked })} />
+              <span>Her gün otomatik yedek al</span>
+            </label>
+            <label className="row small" style={{ gap: 6 }}>
+              Son
+              <select value={ab.keep} onChange={(e) => saveAuto({ keep: Number(e.target.value) })} style={{ width: 80 }}>
+                {[3, 5, 7, 14, 30].map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+              yedeği sakla
+            </label>
+            <button className="btn small" onClick={backupNow} disabled={abBusy}>{abBusy ? "Yedekleniyor…" : "Şimdi yedekle"}</button>
+          </div>
+          <div className="muted small">
+            Son yedek: {ab.last ? new Date(ab.last).toLocaleString("tr-TR") : "henüz yok"}. Yedekler sunucudaki veri klasöründe (/data/backups) tutulur; sunucu
+            diski bozulursa onlar da gider. Ara ara birini indirip başka bir yerde saklaman önerilir.
+          </div>
+          {ab.list.length > 0 && (
+            <table className="small" style={{ width: "100%", borderCollapse: "collapse" }}>
+              <tbody>
+                {ab.list.map((b) => (
+                  <tr key={b.name} style={{ borderTop: "1px solid var(--line, #eee)" }}>
+                    <td style={{ padding: "6px 0" }}>{b.name}</td>
+                    <td className="muted">{new Date(b.created_at).toLocaleString("tr-TR")}</td>
+                    <td className="muted">{mb(b.size)}</td>
+                    <td style={{ textAlign: "right" }}>
+                      <a className="btn small" href={`/api/backups/${b.name}`}>İndir</a>{" "}
+                      <button className="btn small danger" onClick={() => removeBackup(b.name)}>Sil</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      )}
       <Note msg={msg} />
     </div>
   );

@@ -40,7 +40,7 @@ export const GET = route(async (req) => {
     .prepare(
       `SELECT business_id,
          SUM(CASE WHEN kind IN ('full','revise_image') THEN 1 ELSE 0 END) contents,
-         SUM(CASE WHEN kind IN ('retext','resize') THEN 1 ELSE 0 END) derived,
+         SUM(CASE WHEN kind IN ('retext','resize','variant') THEN 1 ELSE 0 END) derived,
          SUM(CASE WHEN kind IN ('full','revise_image') AND EXISTS (SELECT 1 FROM usage_log u WHERE u.job_id = jobs.id AND u.legacy = 0) THEN 1 ELSE 0 END) tracked
        FROM jobs WHERE ${J} GROUP BY business_id`
     )

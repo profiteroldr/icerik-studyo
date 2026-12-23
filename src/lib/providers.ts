@@ -176,7 +176,7 @@ const GOOGLE_PLAN_SCHEMA = {
 const PLAN_ITEM_OA = (OA_PLAN_SCHEMA.json_schema as { schema: Record<string, unknown> }).schema;
 
 const GUIDE_PROPS = ["guide_tr", "guide_en", "text_position", "composition"];
-const FORMAT_PROPS = ["name", "content_type", "composition", "text_position", "full_design", "summary_tr", "summary_en"];
+const FORMAT_PROPS = ["name", "content_type", "composition", "text_position", "full_design", "panel_side", "summary_tr", "summary_en"];
 const OA_SCHEMAS: Record<string, unknown> = {
   plan: OA_PLAN_SCHEMA,
   format: {

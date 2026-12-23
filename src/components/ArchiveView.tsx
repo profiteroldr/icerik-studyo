@@ -3,8 +3,8 @@ import { ask, notify } from "./Dialogs";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import JobResult from "./JobResult";
-import type { Business, Job } from "./types";
-import { contentTypeDisplay } from "@/lib/content";
+import type { Business, Format, Job, Mannequin } from "./types";
+import { CONTENT_GROUPS, contentTypeDisplay } from "@/lib/content";
 
 const PAGE = 48;
 
@@ -17,6 +17,16 @@ export default function ArchiveView() {
     const t = setTimeout(() => setQDebounced(q.trim()), 300);
     return () => clearTimeout(t);
   }, [q]);
+  const [f, setF] = useState({ type: "", format_id: "", mannequin_id: "", rating: "", status: "", period: "", kind: "" });
+  const [showFilters, setShowFilters] = useState(false);
+  const [formats, setFormats] = useState<Format[]>([]);
+  const [mannequins, setMannequins] = useState<Mannequin[]>([]);
+  const activeFilters = Object.values(f).filter(Boolean).length;
+  useEffect(() => {
+    setF((x) => (x.format_id ? { ...x, format_id: "" } : x));
+    if (!bid) return setFormats([]);
+    api<Format[]>(`/api/businesses/${bid}/formats`).then(setFormats).catch(() => setFormats([]));
+  }, [bid]);
   const [items, setItems] = useState<Job[]>([]);
   const [total, setTotal] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
@@ -104,6 +114,7 @@ export default function ArchiveView() {
         const q = new URLSearchParams({ limit: String(PAGE), offset: String(offset) });
         if (bid) q.set("business_id", bid);
         if (qDebounced) q.set("q", qDebounced);
+        for (const [k, v] of Object.entries(f)) if (v) q.set(k, v);
         const r = await api<{ total: number; items: Job[] }>(`/api/jobs?${q}`);
         setTotal(r.total);
         setItems((prev) => (offset ? [...prev, ...r.items] : r.items));
@@ -113,12 +124,13 @@ export default function ArchiveView() {
         return [] as Job[];
       }
     },
-    [bid, qDebounced]
+    [bid, qDebounced, f]
   );
 
   useEffect(() => {
     api<Business[]>("/api/businesses").then(setBusinesses).catch(() => {});
     api<typeof stats>("/api/stats").then(setStats).catch(() => {});
+    api<Mannequin[]>("/api/mannequins").then(setMannequins).catch(() => {});
   }, []);
   useEffect(() => {
     load(0);
@@ -161,6 +173,9 @@ export default function ArchiveView() {
           ))}
         </select>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ara: başlık, açıklama, not…" style={{ maxWidth: 300 }} />
+        <button className={`btn small ${activeFilters ? "primary" : ""}`} onClick={() => setShowFilters((x) => !x)}>
+          Filtreler{activeFilters ? ` (${activeFilters})` : ""} {showFilters ? "▴" : "▾"}
+        </button>
         <span className="muted small">{total} kayıt</span>
         <div className="row" style={{ marginLeft: "auto", gap: 6 }}>
           {selecting ? (
@@ -180,9 +195,82 @@ export default function ArchiveView() {
           )}
         </div>
       </div>
+      {showFilters && (
+        <div className="card filters" style={{ marginBottom: 16, padding: 14 }}>
+          <label className="field">
+            <span>İçerik amacı</span>
+            <select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })}>
+              <option value="">Tümü</option>
+              {CONTENT_GROUPS.map((g) => (
+                <optgroup key={g.id} label={g.label}>
+                  <option value={`g:${g.id}`}>{g.label} (tümü)</option>
+                  {g.subs.length > 1 && g.subs.map((x) => <option key={x.type} value={x.type}>{contentTypeDisplay(x.type)}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            <span>Format</span>
+            <select value={f.format_id} onChange={(e) => setF({ ...f, format_id: e.target.value })} disabled={!bid}>
+              <option value="">{bid ? "Tümü" : "Önce işletme seç"}</option>
+              {formats.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Manken</span>
+            <select value={f.mannequin_id} onChange={(e) => setF({ ...f, mannequin_id: e.target.value })}>
+              <option value="">Tümü</option>
+              <option value="none">Mankensiz</option>
+              {mannequins.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Değerlendirme</span>
+            <select value={f.rating} onChange={(e) => setF({ ...f, rating: e.target.value })}>
+              <option value="">Tümü</option>
+              <option value="liked">👍 Beğenilenler</option>
+              <option value="disliked">👎 Beğenilmeyenler</option>
+              <option value="none">Değerlendirilmemiş</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Durum</span>
+            <select value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+              <option value="">Tümü</option>
+              <option value="done">Tamamlanan</option>
+              <option value="awaiting">Plan onayı bekleyen</option>
+              <option value="running">Üretimi süren</option>
+              <option value="failed">Hatalı</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Tarih</span>
+            <select value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })}>
+              <option value="">Tüm zamanlar</option>
+              <option value="7">Son 7 gün</option>
+              <option value="30">Son 30 gün</option>
+              <option value="month">Bu ay</option>
+            </select>
+          </label>
+          <label className="field">
+            <span>Tür</span>
+            <select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+              <option value="">Tümü</option>
+              <option value="main">Yalnızca asıl içerikler</option>
+              <option value="derived">Türetilenler (boyut, metin, varyant, revizyon)</option>
+            </select>
+          </label>
+          <div className="field" style={{ justifyContent: "flex-end", display: "flex", flexDirection: "column" }}>
+            <span>&nbsp;</span>
+            <button className="btn small" disabled={!activeFilters} onClick={() => setF({ type: "", format_id: "", mannequin_id: "", rating: "", status: "", period: "", kind: "" })}>
+              Filtreleri temizle
+            </button>
+          </div>
+        </div>
+      )}
       {err && <div className="msg err">{err}</div>}
       {items.length === 0 ? (
-        <div className="card muted">Henüz içerik yok.</div>
+        <div className="card muted">{activeFilters || qDebounced ? "Bu filtrelere uyan içerik yok." : "Henüz içerik yok."}</div>
       ) : (
         <div className="gallery">
           {items.map((j) => (
@@ -206,7 +294,7 @@ export default function ArchiveView() {
                 </div>
                 <div className="muted">
                   {contentTypeDisplay(j.content_type)}
-                  {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : j.kind === "retext" ? " · metin" : j.kind === "resize" ? " · boyut" : ""}
+                  {j.kind === "revise_image" ? " · revizyon" : j.kind === "caption" ? " · açıklama" : j.kind === "retext" ? " · metin" : j.kind === "resize" ? " · boyut" : j.kind === "variant" ? " · varyant" : ""}
                   {j.series_index ? ` · seri #${j.series_index}` : ""}
                   {j.qc && !j.qc.ok ? " · ⚠ kontrol" : ""} · {fmtDate(j.created_at)}
                   {j.profile_name && <div>{j.profile_name}</div>}

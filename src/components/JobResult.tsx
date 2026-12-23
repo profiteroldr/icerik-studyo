@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, fmtDate, money } from "./api";
 import type { Extras, Job, Plan } from "./types";
 import ExtrasFields from "./ExtrasFields";
-import { ASPECTS, aspectInfo, compositionInfo, optLabel, POSES, contentTypeLabel, contentTypeDisplay, DISLIKE_REASONS, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, aspectInfo, compositionInfo, optLabel, POSES, contentTypeLabel, contentTypeDisplay, DISLIKE_REASONS, PANEL_SIDES, TEXT_POSITIONS } from "@/lib/content";
 
 function fullCaption(j: { caption: string; hashtags: string[] }) {
   return [j.caption.trim(), j.hashtags.join(" ")].filter(Boolean).join("\n\n");
@@ -73,7 +73,7 @@ function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () =>
             <label className="field"><span>Destek metni</span><input value={plan.subtext} onChange={(e) => set("subtext", e.target.value)} /></label>
             <label className="field"><span>Eylem çağrısı (CTA)</span><input value={plan.cta} onChange={(e) => set("cta", e.target.value)} /></label>
           </div>
-          {(job.full_design || (plan.items?.length ?? 0) > 0) && (
+          {(job.full_design || job.text_mode === "template" || (plan.items?.length ?? 0) > 0) && (
             <label className="field">
               <span>Maddeler (her satır bir ikonlu madde)</span>
               <textarea rows={4} value={(plan.items ?? []).join("\n")} onChange={(e) => setPlan((x) => ({ ...x, items: e.target.value.split("\n") }))} />
@@ -109,13 +109,15 @@ function PlanEditor({ job, onApproved, onReplan }: { job: Job; onApproved: () =>
 
 function RetextForm({ job, onDone }: { job: Job; onDone: (id: number) => void }) {
   const [t, setT] = useState({ headline: job.plan?.headline ?? "", subtext: job.plan?.subtext ?? "", cta: job.plan?.cta ?? "", position: job.text_position });
+  const [items, setItems] = useState((job.plan?.items ?? []).join("\n"));
   const [ex, setEx] = useState<Extras>(job.extras ?? {});
-  const sys = job.text_mode === "system";
+  const tpl = job.text_mode === "template";
+  const sys = job.text_mode === "system" || tpl;
   const [busy, setBusy] = useState(false);
   async function save() {
     setBusy(true);
     try {
-      const r = await api<{ id: number }>(`/api/jobs/${job.id}/retext`, { body: { ...t, extras: ex } });
+      const r = await api<{ id: number }>(`/api/jobs/${job.id}/retext`, { body: { ...t, extras: ex, ...(tpl ? { items: items.split("\n") } : {}) } });
       onDone(r.id);
     } catch (e) {
       notify((e as Error).message, "err");
@@ -132,8 +134,14 @@ function RetextForm({ job, onDone }: { job: Job; onDone: (id: number) => void })
             <label className="field"><span>Destek metni</span><input value={t.subtext} onChange={(e) => setT({ ...t, subtext: e.target.value })} /></label>
             <label className="field"><span>CTA</span><input value={t.cta} onChange={(e) => setT({ ...t, cta: e.target.value })} /></label>
           </div>
+          {tpl && (
+            <label className="field" style={{ marginTop: 8 }}>
+              <span>Maddeler (her satır bir ikonlu madde)</span>
+              <textarea rows={3} value={items} onChange={(e) => setItems(e.target.value)} />
+            </label>
+          )}
           <div className="seg" style={{ marginTop: 8 }}>
-            {TEXT_POSITIONS.map((p) => (
+            {(tpl ? PANEL_SIDES : TEXT_POSITIONS).map((p) => (
               <button key={p.id} className={t.position === p.id ? "on" : ""} onClick={() => setT({ ...t, position: p.id })}>{p.label}</button>
             ))}
           </div>
@@ -170,6 +178,7 @@ export default function JobResult({
   const [reload, setReload] = useState(0);
   const [panel, setPanel] = useState<"" | "text" | "revise" | "caption" | "size" | "plan">("");
   const [reasons, setReasons] = useState<string[]>([]);
+  const [vbusy, setVbusy] = useState(false);
   const started = useRef(Date.now());
 
   useEffect(() => {
@@ -211,6 +220,22 @@ export default function JobResult({
     setJob((j) => (j ? { ...j, status: "queued", step: "Sırada" } : j));
     setReload((r) => r + 1);
   };
+
+  async function makeVariants() {
+    if (!job) return;
+    setBusy(true);
+    setVbusy(true);
+    try {
+      const r = await api<{ ids: number[] }>(`/api/jobs/${job.id}/variants`, { body: { count: 3 } });
+      notify(`${r.ids.length} başlık varyantı hazır.`, "ok");
+      setReload((x) => x + 1);
+    } catch (e) {
+      notify((e as Error).message, "err");
+    } finally {
+      setBusy(false);
+      setVbusy(false);
+    }
+  }
 
   async function startFollowUp(url: string, body: unknown) {
     setBusy(true);
@@ -350,6 +375,29 @@ export default function JobResult({
           </div>
         </div>
       )}
+      {job.variants && job.variants.length > 0 && (
+        <div>
+          <h3>Başlık varyantları (A/B)</h3>
+          <div className="children">
+            {job.variants.map((v, i) => (
+              <button
+                key={v.id}
+                type="button"
+                className={`childbtn ${v.id === job.id ? "orig" : ""}`}
+                onClick={() => v.id !== job.id && onJobChange?.(v.id)}
+                title={v.headline}
+              >
+                <img src={fileUrl(v.output_file)} alt="" />
+                <span className="small">
+                  {v.original ? "Asıl" : `Varyant ${String.fromCharCode(65 + i)}`}
+                  {v.rating === 1 ? " 👍" : v.rating === -1 ? " 👎" : ""}
+                </span>
+              </button>
+            ))}
+          </div>
+          <div className="muted small" style={{ marginTop: 4 }}>İkisini de paylaşıp hangisinin daha iyi çalıştığını 👍 / 👎 ile işaretleyebilirsin; sistem beğenilen başlıkları sonraki planlarda örnek alır.</div>
+        </div>
+      )}
       <div>
         <h3>Açıklama</h3>
         <div className="caption">
@@ -367,8 +415,13 @@ export default function JobResult({
           <button className={panel === "plan" ? "on" : ""} onClick={() => setPanel(panel === "plan" ? "" : "plan")}>Planı göster</button>
         )}
         <button className={panel === "text" ? "on" : ""} onClick={() => setPanel(panel === "text" ? "" : "text")}>
-          {job.text_mode === "system" ? "Metni / öğeleri düzenle (ücretsiz)" : "Grafik öğeleri düzenle (ücretsiz)"}
+          {job.text_mode === "system" || job.text_mode === "template" ? "Metni / öğeleri düzenle (ücretsiz)" : "Grafik öğeleri düzenle (ücretsiz)"}
         </button>
+        {(job.text_mode === "system" || job.text_mode === "template") && job.status === "done" && (
+          <button disabled={busy} onClick={makeVariants} title="Aynı görsel üzerinde 3 farklı başlık/metin seti (tek kısa metin çağrısı)">
+            {vbusy ? "Varyantlar hazırlanıyor…" : "Başlık varyantları (A/B)"}
+          </button>
+        )}
         <button className={panel === "revise" ? "on" : ""} onClick={() => setPanel(panel === "revise" ? "" : "revise")}>Görseli revize et</button>
         <button className={panel === "caption" ? "on" : ""} onClick={() => setPanel(panel === "caption" ? "" : "caption")}>Açıklamayı yenile</button>
         <button disabled={busy} onClick={() => startFollowUp(`/api/jobs/${job.id}/regenerate`, {})} title="Metin modeline gitmeden aynı planla yeni görsel">

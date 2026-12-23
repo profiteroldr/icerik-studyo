@@ -333,3 +333,7 @@ input.warn { border-color: #d97706; }
 .childbtn:hover img { border-color: var(--accent); }
 .childbtn.orig img { border: 2px solid var(--accent); }
 .childbtn.orig span { color: var(--accent); font-weight: 600; }
+
+/* v16: archive filters */
+.filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; }
+@media (max-width: 900px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

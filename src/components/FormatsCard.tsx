@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, fileUrl } from "./api";
 import { ask, notify } from "./Dialogs";
 import type { Format } from "./types";
-import { ASPECTS, COMPOSITIONS, CONTENT_GROUPS, contentTypeDisplay, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_GROUPS, contentTypeDisplay, PANEL_SIDES, TEXT_POSITIONS } from "@/lib/content";
 
 const lbl = <T extends { id: string; label: string }>(list: readonly T[], id: string) => list.find((x) => x.id === id)?.label ?? id;
 
@@ -98,7 +98,7 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
         {list.map((f) => (
           <div key={f.id} className={`fmtitem ${edit?.id === f.id ? "sel" : ""}`} onClick={() => setEdit(f)}>
             <img src={fileUrl(f.file)} alt="" />
-            <strong className="small">{f.name}{f.full_design ? <em className="fmtbadge" style={{ marginLeft: 6 }}>Tam tasarım</em> : null}</strong>
+            <strong className="small">{f.name}{f.full_design ? <em className="fmtbadge" style={{ marginLeft: 6 }}>{f.design_mode === "system" ? "Tam tasarım · panel" : "Tam tasarım"}</em> : null}</strong>
             <div className="muted small">
               {f.status === "pending" ? "İnceleniyor…" : f.status === "failed" ? "İncelenemedi – yeniden dene" : `${contentTypeDisplay(f.content_type)} · ${f.aspect}`}
             </div>
@@ -150,9 +150,35 @@ export default function FormatsCard({ businessId }: { businessId: number }) {
             <input type="checkbox" checked={!!edit.full_design} onChange={(e) => setEdit({ ...edit, full_design: e.target.checked ? 1 : 0 })} />
             <span>
               <strong>Tam tasarım</strong>{" "}
-              <span className="muted small">– yazılar, ikonlu maddeler, buton ve logo da örnekteki gibi yapay zekâ tarafından tasarlanır (grafik ağırlıklı örnekler için). Kapalıysa yalnızca fotoğrafın düzeni alınır, yazıları sistem basar.</span>
+              <span className="muted small">– örnekteki gibi başlık, ikonlu maddeler, buton ve logo içeren bir tasarım çıkar (grafik ağırlıklı örnekler için). Kapalıysa yalnızca fotoğrafın düzeni alınır, yazıları sistem basar.</span>
             </span>
           </label>
+          {!!edit.full_design && (
+            <div className="field">
+              <span>Tasarımın yazılarını kim yapsın?</span>
+              <div className="seg">
+                <button type="button" className={edit.design_mode !== "system" ? "on" : ""} onClick={() => setEdit({ ...edit, design_mode: "ai" })}>
+                  Yapay zekâ (örneğe en yakın)
+                </button>
+                <button type="button" className={edit.design_mode === "system" ? "on" : ""} onClick={() => setEdit({ ...edit, design_mode: "system" })}>
+                  Sistem – yazı paneli (hatasız)
+                </button>
+              </div>
+              <span className="muted small" style={{ fontWeight: 400 }}>
+                {edit.design_mode === "system"
+                  ? "Yapay zekâ yalnızca fotoğraf/arka plan kısmını üretir; logo, başlık, maddeler, buton ve iletişim sistemin yazı panelinde basılır. Yazım hatası olmaz."
+                  : "Yapay zekâ tüm tasarımı yazılarıyla birlikte yapar; örneğe en çok benzeyen sonuç, ancak nadiren harf hatası olabilir."}
+              </span>
+              {edit.design_mode === "system" && (
+                <label className="field" style={{ marginTop: 6 }}>
+                  <span>Yazı paneli</span>
+                  <select value={edit.panel_side} onChange={(e) => setEdit({ ...edit, panel_side: e.target.value })}>
+                    {PANEL_SIDES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
           <label className="field">
             <span>Format özeti (sistemin çıkardığı; istersen düzelt ya da kural ekle)</span>
             <textarea

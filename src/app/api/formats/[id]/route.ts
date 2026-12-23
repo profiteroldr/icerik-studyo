@@ -2,7 +2,7 @@ import { getDb } from "@/lib/db";
 import { HttpError, intParam, json, route } from "@/lib/http";
 import { fileInUse, getFormat } from "@/lib/repo";
 import { deleteDataFile } from "@/lib/storage";
-import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_TYPES, PANEL_SIDES, TEXT_POSITIONS } from "@/lib/content";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -17,7 +17,7 @@ export const PUT = route<Ctx>(async (req, { params }) => {
   // An edited summary makes the automatic English version stale – drop it (the plan already carries the summary).
   const summaryEn = summary === f.summary ? f.summary_en : "";
   getDb()
-    .prepare("UPDATE formats SET name = ?, summary = ?, summary_en = ?, content_type = ?, aspect = ?, composition = ?, text_position = ?, full_design = ? WHERE id = ?")
+    .prepare("UPDATE formats SET name = ?, summary = ?, summary_en = ?, content_type = ?, aspect = ?, composition = ?, text_position = ?, full_design = ?, design_mode = ?, panel_side = ? WHERE id = ?")
     .run(
       name,
       summary,
@@ -27,6 +27,8 @@ export const PUT = route<Ctx>(async (req, { params }) => {
       pick(COMPOSITIONS, b.composition, f.composition),
       pick(TEXT_POSITIONS, b.text_position, f.text_position),
       "full_design" in b ? (b.full_design ? 1 : 0) : f.full_design,
+      b.design_mode === "system" || b.design_mode === "ai" ? b.design_mode : f.design_mode,
+      pick(PANEL_SIDES, b.panel_side, f.panel_side),
       id
     );
   return json(getFormat(id));

@@ -366,6 +366,11 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
   ALTER TABLE mannequins ADD COLUMN step TEXT NOT NULL DEFAULT '';
   ALTER TABLE mannequins ADD COLUMN error TEXT NOT NULL DEFAULT '';
   `,
+  // v16: full-design formats can be drawn by the system (text panel) instead of the image model
+  `
+  ALTER TABLE formats ADD COLUMN design_mode TEXT NOT NULL DEFAULT 'ai';
+  ALTER TABLE formats ADD COLUMN panel_side TEXT NOT NULL DEFAULT 'sol';
+  `,
 ];
 
 function migrate(db: Database.Database) {

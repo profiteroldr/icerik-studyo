@@ -1,5 +1,5 @@
 import { HttpError, json, route } from "@/lib/http";
-import { ASPECTS, cleanExtras, cleanStyling, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, cleanExtras, cleanStyling, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, cleanTextPlace } from "@/lib/content";
 import { getAsset, getBusiness, getFormat, getJob, getMannequin } from "@/lib/repo";
 import { createJob, createSeries } from "@/lib/jobs";
 import { getGenSettings, getModelSettings, getProfileRow } from "@/lib/settings";
@@ -13,11 +13,23 @@ export const POST = route(async (req) => {
   const format = b.format_id ? getFormat(Number(b.format_id)) : null;
   if (b.format_id && (!format || format.business_id !== businessId)) throw new HttpError(400, "Seçilen format bulunamadı.");
   // Full-design format: the image model rebuilds the whole ad, so texts/logo/contact go into the design.
-  if (format?.full_design) {
+  if (format?.full_design && format.design_mode === "system") {
+    // B: the system draws the text panel (logo, texts, feature rows, button, contact) – always spelled right.
+    b.text_mode = "template";
+    b.text_position = format.panel_side;
+    if (b.logo_mode !== "none" && business.logo_asset_id) b.logo_mode = "overlay";
+    if (b.contact_mode !== "none") b.contact_mode = "overlay";
+    b.series_count = 1;
+  } else if (format?.full_design) {
     b.text_mode = "ai";
     if (b.logo_mode === "overlay" || (b.logo_mode !== "none" && business.logo_asset_id)) b.logo_mode = business.logo_asset_id ? "ai" : "none";
     if (b.contact_mode === "overlay") b.contact_mode = "ai";
     b.series_count = 1;
+  }
+  // Template panel: the logo and contact line are drawn inside the panel, never by the image model.
+  if (b.text_mode === "template") {
+    if (b.logo_mode === "ai") b.logo_mode = "overlay";
+    if (b.contact_mode === "ai") b.contact_mode = "overlay";
   }
   if (!isOneOf(CONTENT_TYPES, b.content_type)) throw new HttpError(400, "İçerik türü seçin.");
   const aspect = isOneOf(ASPECTS, b.aspect) ? b.aspect : DEFAULT_ASPECT;
@@ -59,7 +71,7 @@ export const POST = route(async (req) => {
     contact_mode: contactMode,
     logo_asset_id: logoAssetId,
     text_mode: isOneOf(TEXT_MODES, b.text_mode) ? b.text_mode : "system",
-    text_position: isOneOf(TEXT_POSITIONS, b.text_position) ? b.text_position : "ust",
+    text_position: cleanTextPlace(isOneOf(TEXT_MODES, b.text_mode) ? b.text_mode : "system", b.text_position),
     auto_approve: !!b.auto_approve,
     profile_id: ms.profileId,
     composition: isOneOf(COMPOSITIONS, b.composition) ? b.composition : "auto",

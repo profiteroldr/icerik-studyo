@@ -11,7 +11,7 @@ import MannequinSection from "./MannequinSection";
 import ImportModal, { ImportResult } from "./ImportModal";
 import PlanPicker from "./PlanPicker";
 import NoteBar from "./NoteBar";
-import { ASPECTS, COMPOSITIONS, CONTENT_GROUPS, CONTENT_TYPES, contentGroupOf, contentTypeDisplay, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "@/lib/content";
+import { ASPECTS, COMPOSITIONS, CONTENT_GROUPS, CONTENT_TYPES, contentGroupOf, contentTypeDisplay, DEFAULT_ASPECT, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS, PANEL_SIDES } from "@/lib/content";
 
 type FullBusiness = Business & { assets: Asset[] };
 
@@ -236,7 +236,13 @@ export default function GenerateView() {
     setContentType(f.content_type);
     setAspect(f.aspect);
     setComposition(f.composition || "auto");
-    if (f.full_design) {
+    if (f.full_design && f.design_mode === "system") {
+      // B: the system draws the text panel – logo and contact go into the panel.
+      setTextMode("template");
+      setTextPos(f.panel_side || "sol");
+      setLogoMode((m) => (m === "none" || !logoId ? "none" : "overlay"));
+      setContactMode((m) => (m === "none" ? "none" : "overlay"));
+    } else if (f.full_design) {
       // The image model rebuilds the whole ad – texts, logo and contact go into the design.
       setTextMode("ai");
       setLogoMode((m) => (m === "none" || !logoId ? "none" : "ai"));
@@ -475,18 +481,21 @@ export default function GenerateView() {
                     <select
                       value={textMode}
                       onChange={(e) => {
-                        setTextMode(e.target.value);
-                        storageSet("iu.textMode", e.target.value);
+                        const m = e.target.value;
+                        setTextMode(m);
+                        storageSet("iu.textMode", m);
+                        const sides: readonly { id: string }[] = m === "template" ? PANEL_SIDES : TEXT_POSITIONS;
+                        if (!sides.some((p) => p.id === textPos)) setTextPos(m === "template" ? "sol" : "ust");
                       }}
                     >
                       {TEXT_MODES.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
                     </select>
                   </label>
-                  {textMode === "system" ? (
+                  {textMode === "system" || textMode === "template" ? (
                     <div className="field">
-                      <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>Metin konumu</span>
+                      <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, marginBottom: 5 }}>{textMode === "template" ? "Yazı paneli" : "Metin konumu"}</span>
                       <div className="seg">
-                        {TEXT_POSITIONS.map((p) => (
+                        {(textMode === "template" ? PANEL_SIDES : TEXT_POSITIONS).map((p) => (
                           <button key={p.id} className={textPos === p.id ? "on" : ""} onClick={() => setTextPos(p.id)}>{p.label}</button>
                         ))}
                       </div>

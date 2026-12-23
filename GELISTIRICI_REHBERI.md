@@ -1,7 +1,7 @@
 # İçerik Üretim: Geliştirici / Yapay Zekâ Devir Rehberi
 
 > Bu dosya, projeyi devralacak bir geliştiricinin ya da yapay zekâ asistanının sistemi baştan sona anlayıp güvenle geliştirebilmesi için yazıldı.
-> Güncel sürüm: **v15** (depo adı `icerik-uretim-v15`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
+> Güncel sürüm: **v16** (depo adı `icerik-uretim-v16`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
 
 ---
 
@@ -18,7 +18,7 @@ Bir dijital pazarlama uzmanının (tek kullanıcı) müşteri işletmeleri için
   - Her stil türünden en fazla bir referans görsel gönderilir.
   - Yazı, logo, rozet gibi öğeleri sistem basar, yapay zekâya çizdirilmez.
 - **Yayın:** GitHub, ardından Coolify (Docker) ile `icerik.girisimcell.com.tr` adresinde. API anahtarları **arayüzden** girilir (Coolify ortam değişkeni değil).
-- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v15`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v15 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
+- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v16`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v16 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
 
 ---
 
@@ -90,7 +90,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 
 ---
 
-## 4. Veri modeli (SQLite, `user_version = 16`)
+## 4. Veri modeli (SQLite, `user_version = 17`)
 
 | Tablo | Sütunlar (özet) | Not |
 |---|---|---|
@@ -101,13 +101,13 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 | `model_profiles` | id, name, text_provider_id, text_model, image_provider_id, image_model, is_default | Üretimde profil seçilir |
 | `businesses` | name, sector, description, phone, email, instagram, website, address, colors(JSON), tone, audience, avoid, logo_asset_id, logo_position, font, defaults(JSON), style_summary | `defaults`: içerik formundaki varsayılanlar (manken ve poz dahil) |
 | `assets` | business_id, kind(`product`/`logo`/`style`), file, original_name, width, height, description, base_description, analysis_status, warning, source_url, **product_type**, **wear_mode**, **default_pattern_id** | `model` türü v9'da kaldırıldı (mankenlere taşındı) |
-| `jobs` | business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids(JSON), plan(JSON), caption, hashtags(JSON), output_file, raw_file, error, cost, text_model, image_model, text_mode, text_position, rating, auto_approve, profile_id/name, composition, feedback_reasons, qc(JSON), series_id/index, extra_story, plan_source, ref_job_id, extras(JSON), mannequin_id, styling(JSON), type_ref (eski), format_id, fidelity (`strict` = format kullanıldı), text_rules (kullanılmıyor, `{}`), strict_retry, strict_retries, full_design | Her içerik bir iştir. Türev işler `parent_id` taşır |
+| `jobs` | business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id, note, revise_note, asset_ids(JSON), plan(JSON), caption, hashtags(JSON), output_file, raw_file, error, cost, text_model, image_model, text_mode, text_position, rating, auto_approve, profile_id/name, composition, feedback_reasons, qc(JSON), series_id/index, extra_story, plan_source, ref_job_id, extras(JSON), mannequin_id, styling(JSON), type_ref (eski), format_id, fidelity (`strict` = format kullanıldı), text_rules (kullanılmıyor, `{}`), strict_retry, strict_retries, full_design | Her içerik bir iştir. Türev işler `parent_id` taşır. `kind`: full, revise_image, caption, retext, resize, variant (v16) |
 | `notes` | business_id, title, body | Kayıtlı notlar |
 | `usage_log` | business_id, job_id, kind, provider, model, tokens_in, tokens_out, cost, legacy | Veriler sayfası buradan hesaplanır |
 | `mannequins` / `mannequin_images` | name, description, notes, spec (JSON, "Manken yarat" seçimleri), status (`creating`/`failed`/``), step, error / role(`full`,`turnaround`,`face`,`expressions`,`other`), file | **Ortak** (işletmeden bağımsız), en fazla 8 görsel |
 | `type_examples` / `type_guides` | – | **v13'ten beri kullanılmıyor** (içerikleri formatlara taşındı, tablolar boş) |
 | `patterns` | name, category, description, file | **Ortak** kıyafet kalıpları (kesim şablonu) |
-| `formats` | business_id, name, file, width, height, content_type, aspect, composition, text_position, summary (TR), summary_en (EN), status (`pending`/`done`/`failed`), full_design (0/1) | **Format = işletmenin örnek paylaşımı** (v13). Yüklenince bir kez analiz edilir |
+| `formats` | business_id, name, file, width, height, content_type, aspect, composition, text_position, summary (TR), summary_en (EN), status (`pending`/`done`/`failed`), full_design (0/1), design_mode (`ai`/`system`, v16), panel_side (`sol`/`sag`/`ust`/`alt`, v16) | **Format = işletmenin örnek paylaşımı** (v13). Yüklenince bir kez analiz edilir |
 
 **Dosyalar:** `DATA_DIR/uploads/*` ve `DATA_DIR/outputs/*`. Veritabanında göreli yol tutulur (`uploads/…`). Bir dosyayı silmeden önce **her zaman** `fileInUse(file)` kontrol edilir, çünkü aynı dosyayı birden çok tablo paylaşabilir (asset, manken, kalıp, örnek, iş çıktısı). Dosyalar istemciye `/api/files/<yol>` üzerinden sunulur; yalnızca `uploads/` ve `outputs/` altı açıktır.
 
@@ -188,7 +188,12 @@ createJob / createSeries
 
 - **İçerik türleri:** `reklam`, `tanitim`, `bilgi`, `kampanya`, `ozel_gun`. Her birinin Türkçe açıklaması (`desc`) ve varsayılan istemi vardır. Arayüzde amaca göre gruplanır (`CONTENT_GROUPS`): **Satış** (Normal = reklam, İndirim/Kampanya = kampanya), **Tanıtım** (Ürün/Marka = tanitim, Bilgi/İpucu = bilgi), **Özel Gün**. Ekranda `contentTypeDisplay` ("Satış · İndirim / Kampanya"), istemlerde `contentTypeLabel` kullanılır. Satış/Normal seçiliyken Grafik öğelerde indirim girilirse tür otomatik `kampanya` olur.
 - **Boyutlar:** 4:5 (1080×1350, varsayılan), 3:4 (1080×1440), 1:1, 9:16.
-- **Metin modu:** `system` (sistem basar, hatasız), `ai` (yapay zekâ görselin içine yazar) ya da `none`. Konum: üst, orta ya da alt.
+- **Metin modu:** `system` (sistem basar, hatasız), `template` (v16, sistemin tasarladığı yazı paneli), `ai` (yapay zekâ görselin içine yazar) ya da `none`. Konum: `system` için `TEXT_POSITIONS` (üst, orta, alt); `template` için `PANEL_SIDES` (sol, sağ, üst, alt). Geçerli değer `cleanTextPlace(mode, v)` ile seçilir.
+- **Yazı paneli (v16, `template`):** `overlay.ts → composePanel` panel alanının ortalama rengini alıp kenardan fotoğrafa doğru solan bir zemin çizer; içine sırasıyla logo, başlık, vurgu çizgisi, alt başlık, `plan.items` maddeleri (marka rengi daire + tik), CTA butonu (metinde "whatsapp" geçerse yeşil) ve iletişim satırı gelir. Yazılar `renderSized` ile sabit piksel boyutunda basılır (`renderText` kutuya sığdırır); sığmazsa her şey birlikte küçültülür (`k`). Üst/alt panelde maddeler yan yana dizilir. Bu modda logo ve iletişim her zaman panelin içindedir (`/api/generate` `ai`'yi `overlay`'e çevirir). Plan mesajına `templateBlock` eklenir (`items` 2–4 madde, uydurma yasağı); görsel istemi ürünü karşı tarafa koyup panel alanını boş bırakmasını ister (`PANEL_EN`). QC metin denetimi yapmaz ("görselde yazı var mı?" sorulur). Rozetler panelden uzak köşelere yerleşir.
+- **Tam tasarım + sistem (v16):** `formats.design_mode` (`ai` = A, `system` = B) ve `formats.panel_side`. `design_mode = system` ise `/api/generate` metni `template`, konumu `panel_side` yapar; `formatBlock` "yalnızca fotoğraf ve arka planı yeniden yap" talimatı verir, format görseli "recreate only its photo part and background" satırıyla gider. Analiz şemasında `panel_side` alanı vardır.
+- **Başlık varyantları (v16):** `jobs.ts → createVariants(parentId)` tek metin çağrısı (`tag.kind = "variants"`) ile 2–3 set yazar ve her birini `retextJob(..., "variant")` ile basar (yeni `kind = 'variant'`, maliyet eşit bölünür). `GET /api/jobs/[id]` asıl içerik + varyantları `variants` alanında döner (varyant açıkken de). Uç: `POST /api/jobs/[id]/variants`.
+- **Arşiv filtreleri (v16):** `GET /api/jobs` parametreleri: `type` (`g:<grup>` ya da tür), `format_id`, `mannequin_id` (`none` = mankensiz), `rating` (`liked|disliked|none`), `status` (`done|awaiting|running|failed`), `period` (`7|30|month`), `kind` (`main|derived`).
+- **Otomatik yedek (v16):** `lib/autoBackup.ts`; `src/instrumentation.ts` sunucu açılışında `startAutoBackup()` çağırır (2 dk sonra ilk kontrol, sonra saatte bir; son yedekten 24 saat geçtiyse `createBackup()` → `DATA_DIR/backups/yedek-YYYYMMDD-HHMM.zip`, `keep` kadarı tutulur). Ayarlar `backup.auto` (varsayılan açık), `backup.keep` (varsayılan 7), `backup.last`. Uçlar: `GET/PUT/POST /api/backups`, `GET/DELETE /api/backups/[name]` (ad regex ile doğrulanır). Geri yükleme `backups/` klasörüne dokunmaz.
 - **Kompozisyonlar:** otomatik, stüdyo, flatlay, yaşam alanı, bölünmüş, minimal, detay. Her birinin İngilizce tarifi vardır.
 - **Grafik öğeler (`extras`):** fiyat etiketi, indirim rozeti, köşe şeridi (`RIBBONS`) ve çerçeve. **Sistem basar.** Görsel modeline yalnızca "şu köşeleri boş bırak" denir.
 - **Beğenmeme nedenleri (`DISLIKE_REASONS`):** işletmeye özel kurallara dönüşür ve sonraki istemlere eklenir.
@@ -252,7 +257,7 @@ cd .next/standalone && DATA_DIR=/tmp/iu PORT=4300 node server.js
 **Sahte yapay zekâ sunucusu:** `node test/mock-openrouter.mjs` (port 4010).
 - Ayarlar'da sağlayıcı olarak base URL `http://localhost:4010` tanımlanır, anahtar `sk-test-123` (Google için `g-key`).
 - Gelen istekleri `GET /__log` (Bearer `sk-test-123`) gösterir. Görsel istemlerini doğrulamak için bu kullanılır.
-- Sistem istemindeki anahtar kelimelere göre sahte yanıt döner: "kalite kontrol", "FORMATI olarak" (format analizi), "modelist" ve diğerleri. QC'de "format örneği" geçen ilk istek bir "DÜZEN:" sorunu, tam tasarımda ilk istek bir "YAZI:" sorunu döndürür; "TAM TASARIM" geçen plan isteğine `items` eklenir (sıkı format otomatik yeniden üretim testi için; sunucu yeniden başlayınca sıfırlanır). Yeni bir analiz eklendiğinde sahte sunucuya da karşılığı eklenir.
+- Sistem istemindeki anahtar kelimelere göre sahte yanıt döner: "kalite kontrol", "FORMATI olarak" (format analizi), "modelist" ve diğerleri. QC'de "format örneği" geçen ilk istek bir "DÜZEN:" sorunu, tam tasarımda ilk istek bir "YAZI:" sorunu döndürür; "TAM TASARIM" ya da "YAZI PANELİ" geçen plan isteğine `items` eklenir; "A/B testi" sistem istemine 3 başlık varyantı döner (sıkı format otomatik yeniden üretim testi için; sunucu yeniden başlayınca sıfırlanır). Yeni bir analiz eklendiğinde sahte sunucuya da karşılığı eklenir.
 - Sahte mağaza sayfaları: `/shop/urun` (JSON-LD), `/shop/og`, `/shop/blocked` (403), `/shop/redirect`, `/shop/img.jpg`.
 
 **Her sürümde yapılan kontroller:**
@@ -287,4 +292,4 @@ cd .next/standalone && DATA_DIR=/tmp/iu PORT=4300 node server.js
 - Kimlik tutarlılığı (manken) ve kumaş deseninin kıyafete aktarımı, görsel modelinin kalitesine bağlıdır. QC sorunları yakalar ama düzeltmez.
 - Docker imajı geliştirme ortamında derlenmemiştir; standalone derleme ile test edilmiştir. İlk Coolify dağıtımında log'lar kontrol edilmeli.
 - Tek kullanıcılıdır. Çok kullanıcı gerekirse `users`/`sessions` tabloları hazırdır ancak yetkilendirme yoktur.
-- Olası sonraki adımlar: yayın takvimi ya da Meta'ya doğrudan paylaşım, A/B başlık varyantları, kalıp ve manken etiketleme/arama.
+- Olası sonraki adımlar: yayın takvimi ya da Meta'ya doğrudan paylaşım, kalıp ve manken etiketleme/arama, yedeklerin harici bir depoya (S3 vb.) gönderilmesi.

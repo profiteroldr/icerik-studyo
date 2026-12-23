@@ -65,7 +65,7 @@ export type Plan = { headline: string; subtext: string; cta: string; image_promp
 export type Job = {
   id: number;
   business_id: number;
-  kind: "full" | "revise_image" | "caption" | "retext" | "resize";
+  kind: "full" | "revise_image" | "caption" | "retext" | "resize" | "variant";
   parent_id: number | null;
   status: "queued" | "running" | "awaiting" | "done" | "failed";
   step: string;
@@ -272,6 +272,8 @@ export type Format = {
   summary_en: string;
   status: string;
   full_design: number;
+  design_mode: string;
+  panel_side: string;
   created_at: string;
 };
 export function getFormat(id: number | null | undefined): Format | null {

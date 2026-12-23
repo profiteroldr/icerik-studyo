@@ -3,7 +3,7 @@ import { chatText, getProvider } from "./providers";
 import { getModelSettings } from "./settings";
 import { toDataUrl } from "./storage";
 import { getBusiness, getFormat } from "./repo";
-import { COMPOSITIONS, CONTENT_TYPES, TEXT_POSITIONS } from "./content";
+import { COMPOSITIONS, CONTENT_TYPES, PANEL_SIDES, TEXT_POSITIONS } from "./content";
 
 const SYSTEM = `Bir markanın sosyal medya paylaşımını inceleyen kıdemli bir sanat yönetmeni ve metin yazarısın.
 Ekteki paylaşım bu işletmenin FORMATI olarak kullanılacak: yeni içerikler aynı düzen ve tarzda üretilecek.
@@ -15,6 +15,7 @@ Yalnızca JSON döndür:
 - text_position: yazının en çok durduğu bölge: "ust", "orta" ya da "alt".
 - summary_tr: Türkçe, en fazla 90 kelime, kısa cümleler: düzen ve kadraj (ürün nerede, boşluk), arka plan ve ışık, renkler, yazı (başlık kaç kelime, büyük harf mi, tonu, alt metin ve CTA tarzı), grafik öğeler (rozet, şerit, çerçeve, ikon), genel atmosfer.
 - full_design: örnek bir GRAFİK TASARIM ise (başlığın yanında ikonlu kutular, madde satırları, buton, rozet gibi birden fazla yazı/grafik bloğu varsa) "1"; yalnızca fotoğraf ve en fazla kısa bir başlıktan oluşuyorsa "0".
+- panel_side: yazı bloklarının (başlık, maddeler, buton) toplandığı taraf: "sol", "sag", "ust" ya da "alt".
 - summary_en: the same as visual rules in English, max 60 words (layout, framing, product placement and scale, background, lighting, colors, graphic feel). No text content.`;
 
 /** Analyze one format image once and store its summary (no-op if nothing to analyze with). */
@@ -49,7 +50,7 @@ export async function analyzeFormat(id: number) {
     // Keep a name the user already changed; replace only auto names.
     const name = /^(Format|.+ \d+)$/.test(cur.name) && clean(r.name, 40) ? clean(r.name, 40) : cur.name;
     db.prepare(
-      "UPDATE formats SET name = ?, content_type = ?, composition = ?, text_position = ?, summary = ?, summary_en = ?, full_design = ?, status = 'done' WHERE id = ?"
+      "UPDATE formats SET name = ?, content_type = ?, composition = ?, text_position = ?, summary = ?, summary_en = ?, full_design = ?, panel_side = ?, status = 'done' WHERE id = ?"
     ).run(
       name,
       CONTENT_TYPES.some((c) => c.id === r.content_type) ? r.content_type : cur.content_type,
@@ -58,6 +59,7 @@ export async function analyzeFormat(id: number) {
       summary,
       clean(r.summary_en, 700),
       String(r.full_design).trim() === "1" ? 1 : 0,
+      PANEL_SIDES.some((p) => p.id === r.panel_side) ? r.panel_side : cur.panel_side,
       id
     );
   } catch (e) {

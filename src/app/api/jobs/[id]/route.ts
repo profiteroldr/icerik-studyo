@@ -18,6 +18,22 @@ export const GET = route<Ctx>(async (_req, { params }) => {
     const siblings = (sizes.all(job.parent_id) as typeof children).filter((c) => c.id !== job.id);
     children = [...(parent ? [{ ...parent, original: true }] : []), ...siblings];
   } else children = sizes.all(job.id) as typeof children;
+  // Headline variants (A/B) of the same image: the original + every variant.
+  const vq = getDb().prepare(
+    "SELECT id, output_file, plan, rating FROM jobs WHERE parent_id = ? AND kind = 'variant' AND status = 'done' AND output_file IS NOT NULL ORDER BY id"
+  );
+  const rootId = job.kind === "variant" && job.parent_id ? job.parent_id : job.id;
+  type VRow = { id: number; output_file: string; plan: string | null; rating: number | null };
+  const vrows = vq.all(rootId) as VRow[];
+  let variants: { id: number; output_file: string; headline: string; rating: number | null; original?: boolean }[] = [];
+  if (vrows.length) {
+    const root = getDb().prepare("SELECT id, output_file, plan, rating FROM jobs WHERE id = ? AND output_file IS NOT NULL").get(rootId) as VRow | undefined;
+    const head = (r: VRow) => (r.plan ? String(JSON.parse(r.plan).headline ?? "") : "");
+    variants = [
+      ...(root ? [{ id: root.id, output_file: root.output_file, headline: head(root), rating: root.rating, original: true }] : []),
+      ...vrows.map((r) => ({ id: r.id, output_file: r.output_file, headline: head(r), rating: r.rating })),
+    ];
+  }
   const series = job.series_id
     ? getDb().prepare("SELECT id, series_index, status FROM jobs WHERE series_id = ? ORDER BY series_index").all(job.series_id)
     : [];
@@ -25,7 +41,7 @@ export const GET = route<Ctx>(async (_req, { params }) => {
   const ref_headline = ref?.plan ? (JSON.parse(ref.plan).headline as string) : null;
   const mannequin_name = job.mannequin_id ? ((getDb().prepare("SELECT name FROM mannequins WHERE id = ?").get(job.mannequin_id) as { name: string } | undefined)?.name ?? null) : null;
   const format_name = job.format_id ? ((getDb().prepare("SELECT name FROM formats WHERE id = ?").get(job.format_id) as { name: string } | undefined)?.name ?? null) : null;
-  return json({ ...job, business_name: getBusiness(job.business_id)?.name ?? "", children, series, ref_headline, mannequin_name, format_name });
+  return json({ ...job, business_name: getBusiness(job.business_id)?.name ?? "", children, variants, series, ref_headline, mannequin_name, format_name });
 });
 
 export const DELETE = route<Ctx>(async (_req, { params }) => {

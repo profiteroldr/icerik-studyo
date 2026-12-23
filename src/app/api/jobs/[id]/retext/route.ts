@@ -12,6 +12,7 @@ export const POST = route<Ctx>(async (req, { params }) => {
       headline: String(b.headline ?? "").slice(0, 200),
       subtext: String(b.subtext ?? "").slice(0, 300),
       cta: String(b.cta ?? "").slice(0, 100),
+      items: Array.isArray(b.items) ? b.items.map(String) : undefined,
       position: typeof b.position === "string" ? b.position : undefined,
       extras: "extras" in b ? cleanExtras(b.extras) : undefined,
     });

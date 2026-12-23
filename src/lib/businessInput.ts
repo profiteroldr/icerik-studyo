@@ -1,5 +1,5 @@
 import { HttpError } from "./http";
-import { ASPECTS, cleanStyling, COMPOSITIONS, CONTENT_TYPES, isOneOf, LOGO_POSITIONS, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS } from "./content";
+import { ASPECTS, cleanStyling, COMPOSITIONS, CONTENT_TYPES, isOneOf, LOGO_POSITIONS, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS, PANEL_SIDES } from "./content";
 import { FONT_SETS } from "./fonts";
 
 const TEXT_FIELDS = ["name", "sector", "description", "phone", "email", "instagram", "website", "address", "tone", "audience", "avoid", "style_summary"] as const;
@@ -31,7 +31,7 @@ export function businessFields(b: Record<string, unknown>) {
     if (isOneOf(CONTENT_TYPES, d.content_type)) o.content_type = d.content_type;
     if (isOneOf(ASPECTS, d.aspect)) o.aspect = d.aspect;
     if (isOneOf(TEXT_MODES, d.text_mode)) o.text_mode = d.text_mode;
-    if (isOneOf(TEXT_POSITIONS, d.text_position)) o.text_position = d.text_position;
+    if (isOneOf(TEXT_POSITIONS, d.text_position) || isOneOf(PANEL_SIDES, d.text_position)) o.text_position = d.text_position;
     if (isOneOf(PLACEMENT_MODES, d.logo_mode)) o.logo_mode = d.logo_mode;
     if (isOneOf(PLACEMENT_MODES, d.contact_mode)) o.contact_mode = d.contact_mode;
     if (Number.isInteger(Number(d.profile_id)) && Number(d.profile_id) > 0) o.profile_id = Number(d.profile_id);

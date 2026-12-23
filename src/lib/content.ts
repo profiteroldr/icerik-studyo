@@ -125,6 +125,7 @@ export function isOneOf<T extends { id: string }>(list: readonly T[], v: unknown
 
 export const TEXT_MODES = [
   { id: "system", label: "Sistem bassın (hatasız)" },
+  { id: "template", label: "Sistem tasarlasın – yazı paneli (başlık, maddeler, buton)" },
   { id: "ai", label: "Yapay zekâ yazsın" },
   { id: "none", label: "Görselde metin olmasın" },
 ] as const;
@@ -136,6 +137,19 @@ export const TEXT_POSITIONS = [
   { id: "alt", label: "Alt" },
 ] as const;
 export type TextPosition = (typeof TEXT_POSITIONS)[number]["id"];
+
+/** Where the system-designed text panel sits ("template" text mode, v16). */
+export const PANEL_SIDES = [
+  { id: "sol", label: "Solda", en: "left side" },
+  { id: "sag", label: "Sağda", en: "right side" },
+  { id: "ust", label: "Üstte", en: "top part" },
+  { id: "alt", label: "Altta", en: "bottom part" },
+] as const;
+/** Valid text_position for a text mode. */
+export function cleanTextPlace(mode: string, v: unknown): string {
+  if (mode === "template") return PANEL_SIDES.some((p) => p.id === v) ? String(v) : "sol";
+  return TEXT_POSITIONS.some((p) => p.id === v) ? String(v) : "ust";
+}
 
 export const IMAGE_SIZES = [
   { id: "1K", label: "1K (standart)" },

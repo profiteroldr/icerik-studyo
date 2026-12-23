@@ -27,7 +27,7 @@ export type Job = {
   id: number;
   business_id: number;
   business_name?: string;
-  kind: "full" | "revise_image" | "caption" | "retext" | "resize";
+  kind: "full" | "revise_image" | "caption" | "retext" | "resize" | "variant";
   parent_id: number | null;
   status: "queued" | "running" | "awaiting" | "done" | "failed";
   step: string;
@@ -56,6 +56,7 @@ export type Job = {
   full_design?: number;
   styling: Styling;
   children?: { id: number; aspect: string; output_file: string; kind?: string; original?: boolean }[];
+  variants?: { id: number; output_file: string; headline: string; rating: number | null; original?: boolean }[];
   series?: { id: number; series_index: number; status: string }[];
   note: string;
   revise_note: string;
@@ -143,4 +144,6 @@ export type Format = {
   summary_en: string;
   status: string;
   full_design: number;
+  design_mode: string;
+  panel_side: string;
 };

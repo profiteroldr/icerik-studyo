@@ -1,11 +1,20 @@
-# İçerik Üretim v15
+# İçerik Üretim v16
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v15` (önceki fazlar: `icerik-uretim-v1` … `v14`)
+Depo: `icerik-uretim-v16` (önceki fazlar: `icerik-uretim-v1` … `v15`)
 
 ---
+
+## v16'da neler değişti?
+
+- **Şablon düzeni – yazı paneli (hatasız tam tasarım):** Yeni metin modu *Sistem tasarlasın – yazı paneli*. Yapay zekâ yalnızca fotoğrafı üretir ve seçtiğin tarafı (sol, sağ, üst, alt) boş bırakır. Logo, başlık, alt başlık, ikonlu maddeler, buton ve iletişim satırını sistem bu panele basar; yazım hatası olmaz. Panelin rengi fotoğrafın o bölgesinden alınır. Buton yazısında "WhatsApp" geçerse buton yeşil olur.
+- **Tam tasarım formatlarında seçim:** Format düzenleme panelinde *Tasarımın yazılarını kim yapsın?* → **Yapay zekâ** (örneğe en yakın, nadiren harf hatası) ya da **Sistem – yazı paneli** (hatasız). Sistem seçilince panelin tarafı da seçilir; yeni yüklenen örneklerde taraf otomatik önerilir.
+- Yazı panelli içeriklerde *Metni / öğeleri düzenle* bölümünde maddeler ve panel tarafı da ücretsiz değiştirilebilir.
+- **Başlık varyantları (A/B):** Yazısını sistemin bastığı tamamlanmış içeriklerde *Başlık varyantları (A/B)* düğmesi. Tek kısa metin çağrısıyla 3 farklı başlık/alt metin/buton seti yazılır ve aynı görsele ücretsiz basılır. Sonuç ekranında "Başlık varyantları" bölümünde asıl görsel ve varyantlar yan yana durur. Beğendiğini 👍 ile işaretle; sistem beğenilen başlıkları sonraki planlarda örnek alır.
+- **Arşiv filtreleri:** *Filtreler* düğmesiyle içerik amacı (Satış / Tanıtım / Özel Gün veya alt türü), format, manken, değerlendirme (👍 / 👎 / değerlendirilmemiş), durum, tarih (son 7 gün, son 30 gün, bu ay) ve tür (asıl içerikler / türetilenler) filtrelenir.
+- **Otomatik yedek:** Ayarlar → Yedekleme → *Otomatik yedek*. Varsayılan olarak açıktır; günde bir kez sunucudaki veri klasörüne (`/data/backups`) yedek alır ve son 7 yedeği tutar (3–30 arası seçilebilir). Listeden indirilebilir ya da silinebilir; *Şimdi yedekle* ile anında yedek alınır. Yedekler aynı diskte durduğu için ara ara birini indirip başka yerde saklamak önerilir.
 
 ## v15'te neler değişti?
 
@@ -241,7 +250,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v15/
+icerik-uretim-v16/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

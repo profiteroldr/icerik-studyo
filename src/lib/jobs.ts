@@ -1,7 +1,7 @@
 import { getDb } from "./db";
 import crypto from "crypto";
 import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, normalizeUse, patternCategory, optEn, optLabel, OUTFITS, POSES, productTypeLabel, Styling, useInfo } from "./content";
-import { type TextRules, ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
+import { type TextRules, cleanTextPlace, ASPECTS, aspectInfo, compositionInfo, contentTypeLabel, DISLIKE_REASONS, LOGO_POSITIONS, LogoPosition, TEXT_POSITIONS } from "./content";
 import { getGenSettings, getModelSettings, getPrompts, getSetting, setSetting } from "./settings";
 import { chatText, generateImage, getProvider } from "./providers";
 import { deleteDataFile, readDataFile, saveOutput, toDataUrl } from "./storage";
@@ -194,6 +194,29 @@ const POSITION_EN: Record<string, string> = {
   "orta-ust": "top-center area",
 };
 const ZONE_EN: Record<string, string> = { ust: "top third", orta: "middle third", alt: "bottom third" };
+/** Template panel area (v16): what the image model must leave empty. */
+const PANEL_EN: Record<string, string> = {
+  sol: "left 48% of the image",
+  sag: "right 48% of the image",
+  ust: "top 42% of the image",
+  alt: "bottom 42% of the image",
+};
+const PANEL_TR: Record<string, string> = { sol: "sol yarısına", sag: "sağ yarısına", ust: "üst kısmına", alt: "alt kısmına" };
+function panelSubject(p: string) {
+  return { sol: "right half", sag: "left half", ust: "bottom part", alt: "top part" }[p] ?? "right half";
+}
+
+/** Plan lines for the system-designed text panel ("template" mode). */
+function templateBlock(job: Job): string {
+  if (job.text_mode !== "template") return "";
+  return `YAZI PANELİ (sistem tasarlayacak – görselde yazı OLMAYACAK):
+Sistem görselin ${PANEL_TR[job.text_position] ?? "sol yarısına"} logo, başlık, alt başlık, ikonlu maddeler, buton ve iletişim satırından oluşan bir panel ekleyecek.
+- headline: en fazla 5 kelime, güçlü.
+- subtext: en fazla 12 kelime (gerekmiyorsa boş).
+- items: JSON'a "items" adında 2-4 kısa madde (her biri en fazla 6 kelime) EKLE. Bilgileri işletme bilgilerinden, ürün tanımlarından ve kullanıcı notundan al; olmayan hizmet, fiyat veya garanti UYDURMA.
+- cta: buton yazısı, en fazla 3 kelime.
+- image_prompt: İngilizce; ürün/sahne görselin ${panelSubject(job.text_position)} tarafında dursun, panel alanı sade ve kesintisiz arka plan olsun; görselde hiçbir yazı, ikon, buton, logo olmasın.`;
+}
 
 function loadAssets(job: Job): Asset[] {
   return job.asset_ids.map((i) => getAsset(i)).filter((a): a is Asset => !!a && a.business_id === job.business_id);
@@ -350,6 +373,9 @@ function formatBlock(job: Job): string {
   if (!f) return "";
   const head = `FORMAT (işletmenin örnek paylaşımı – bu içerik aynı düzen ve tarzda olacak; görsel modeline örnek görsel ayrıca gidecek):
 ${f.summary || "Örnek paylaşımın düzenine ve tarzına birebir uy."}`;
+  if (job.full_design && job.text_mode === "template")
+    return `${head}
+Bu bir TAM TASARIM formatı ve yazıları SİSTEM çizecek: görsel modeli yalnızca örnekteki fotoğraf alanını ve arka planı yeniden yapacak; yazı paneli sonradan eklenecek. Metinleri örnekteki ton ve uzunlukta yaz; maddeleri (items) örnekteki ikonlu madde sayısı kadar (en fazla 4) yaz.`;
   if (job.full_design)
     return `${head}
 Bu bir TAM TASARIM formatı: görsel modeli örnekteki tasarımın TAMAMINI yeniden yapacak (yazı blokları, ikonlu kutular/maddeler, buton, logo yeri, fotoğraf alanı). Senin görevin yeni metinleri yazmak:
@@ -631,7 +657,9 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
   if (logo && job.logo_mode === "ai") refLines.push(`${refLines.length + 1}. Logo (görsel modeline ayrıca verilecek)`);
 
   const textLine =
-    job.text_mode === "system"
+    job.text_mode === "template"
+      ? `Metinler (headline, subtext, items, cta) SİSTEMİN çizeceği yazı panelinde yer alacak; image_prompt'ta görselde HİÇBİR yazı olmamasını iste.`
+      : job.text_mode === "system"
       ? `Görsel üstü metinler (headline, subtext, cta) görsel üretildikten sonra SİSTEM tarafından görselin ${zoneLabel(job.text_position)} bölümüne eklenecek. image_prompt içinde görselde HİÇBİR yazı olmamasını ve ${zoneLabel(job.text_position)} bölümün sade/boş bırakılmasını iste.`
       : job.text_mode === "none"
         ? "Görselde hiçbir metin olmayacak. headline, subtext, cta boş bırakılabilir; image_prompt'ta yazı olmamasını belirt."
@@ -665,6 +693,7 @@ async function runPlanStage(job: Job, b: Business, continueIfAuto: boolean): Pro
     refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "REFERANS YOK: Tasarımı tamamen sen kurgula.",
     mannequinPlanLines(job, assets),
     formatBlock(job),
+    templateBlock(job),
     textRulesBlock(job),
     feedback,
     referenceBlock(job),
@@ -730,7 +759,9 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
       `GÖREV: Aynı kampanyanın parçası olan ${n} FARKLI gönderi planı hazırla. Ortak görsel dil ve ton korunsun ama her gönderinin başlığı, açısı ve sahnesi farklı olsun (örn. ürün tanıtımı, fayda, detay, kullanım, çağrı). Yanıt: {"plans": [${n} plan]}.`,
       `GÖRSEL BOYUTU: ${aspectInfo(leader.aspect).id}`,
       comp.id === "auto" ? "KOMPOZİSYON: Her plan için uygun olanı seç." : `KOMPOZİSYON (sabit): ${comp.label}. image_prompt'ta yalnızca sahneye özgü detayları en fazla 60 kelimeyle yaz.`,
-      leader.text_mode === "system"
+      leader.text_mode === "template"
+        ? "METİN: Görselde yazı olmayacak; metinler sistemin çizeceği yazı paneline girecek."
+        : leader.text_mode === "system"
         ? `METİN: Görsel üstü metinler sistem tarafından ${zoneLabel(leader.text_position)} bölüme basılacak; image_prompt'ta görselde yazı olmamasını ve o bölümün sade kalmasını iste.`
         : leader.text_mode === "none"
           ? "METİN: Görselde metin olmayacak."
@@ -738,6 +769,7 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
       refLines.length ? "REFERANSLAR:\n" + refLines.join("\n") : "",
       mannequinPlanLines(leader, assets),
       formatBlock(leader),
+      templateBlock(leader),
       textRulesBlock(leader),
       feedbackBlock(b, leader.content_type),
       referenceBlock(leader),
@@ -786,6 +818,17 @@ async function runSeriesPlan(leader: Job, b: Business, ids: number[]): Promise<"
 // ---------- stage 2: image ----------
 
 function overlayTextFor(job: Job, plan: Plan, b: Business): OverlayText | null {
+  if (job.text_mode === "template")
+    return {
+      headline: plan.headline,
+      subtext: plan.subtext,
+      cta: plan.cta,
+      position: job.text_position,
+      fontId: b.font,
+      accent: b.colors[0],
+      template: true,
+      items: plan.items ?? [],
+    };
   if (job.text_mode !== "system") return null;
   return {
     headline: plan.headline,
@@ -825,6 +868,10 @@ function imagePrompt(
       );
   } else {
     lines.push("Do NOT render any text, letters, numbers, words or watermarks anywhere in the image.");
+    if (job.text_mode === "template")
+      lines.push(
+        `Composition: place the product/subject in the ${panelSubject(job.text_position)} of the frame. Leave the ${PANEL_EN[job.text_position] ?? "left 48% of the image"} as clean, continuous, softly lit background (no objects, no text, no icons, no buttons, no logos) – a designed text panel will be placed there later.`
+      );
     if (job.text_mode === "system")
       lines.push(`Keep the ${ZONE_EN[job.text_position] ?? "top third"} of the image calm and uncluttered (simple or softly blurred background, no products or objects there) – headline text will be placed there later.`);
     if (job.contact_mode === "ai" && contacts.length)
@@ -845,7 +892,9 @@ function imagePrompt(
         lines.push(`- Image ${n}: GARMENT PATTERN (cut/shape template only): use its silhouette, length and construction; do NOT use its color, print or material – the garment is made from the fabric product.`);
       else if (a.kind === "type_example")
         lines.push(
-          job.full_design
+          job.full_design && job.text_mode === "template"
+            ? `- Image ${n}: the FORMAT TEMPLATE of this brand. Recreate only its photo part and background (lighting, colors, product placement, mood). Do NOT draw any of its text, icons, buttons or logo – the text area must stay empty.`
+            : job.full_design
             ? `- Image ${n}: the FORMAT TEMPLATE – a complete ad design of this brand. Recreate the WHOLE design as closely as possible: layout grid, positions and hierarchy of all text blocks, typography style (weights, size ratios, colors), icon chips and feature rows with icons, button shape and color, logo position, photo area, background and lighting. Replace every word with the exact texts listed above (never copy the template's words), use the product image(s) in the photo area${job.logo_mode === "ai" ? " and the provided brand logo in the logo position" : ""}.`
             : job.fidelity === "strict"
             ? `- Image ${n}: the FORMAT TEMPLATE of this brand. STRICT: replicate its layout, framing, camera angle, product placement and scale, background, lighting and color palette as closely as possible – only the product (and person) change. Do NOT copy its text, logo or products.`
@@ -860,13 +909,21 @@ function imagePrompt(
   const ex = job.extras ?? {};
   if (ex.price || ex.discount || ex.ribbon) {
     const logoCorner = job.logo_mode === "overlay" && logo ? b.logo_position : null;
-    const corners = Object.values(planCorners({ logoCorner, textPosition: job.text_mode === "system" ? job.text_position : null, extras: ex }));
+    const corners = Object.values(
+      job.text_mode === "template"
+        ? planCorners({
+            logoCorner: job.text_position === "sol" ? "sol-ust" : job.text_position === "sag" ? "sag-ust" : null,
+            textPosition: job.text_position === "ust" || job.text_position === "alt" ? job.text_position : null,
+            extras: ex,
+          })
+        : planCorners({ logoCorner, textPosition: job.text_mode === "system" ? job.text_position : null, extras: ex })
+    );
     lines.push(`Keep the ${cornersEn(corners)} corner area(s) free of important details – graphic badges will be added there. Do not draw any price tags, badges or stickers yourself.`);
   }
   if (job.extra_story) lines.push("Keep the main subject centered with generous safe margins on all sides (the image will also be reused in a taller format).");
-  if (job.logo_mode === "overlay" && logo) lines.push(`Keep the ${POSITION_EN[b.logo_position] ?? "top-right corner"} clean; do not draw any logo.`);
+  if (job.logo_mode === "overlay" && logo && job.text_mode !== "template") lines.push(`Keep the ${POSITION_EN[b.logo_position] ?? "top-right corner"} clean; do not draw any logo.`);
   if (job.logo_mode === "none" || !logo) lines.push("Do not draw any logo, watermark or brand mark.");
-  if (job.contact_mode === "overlay" && contacts.length) lines.push("Keep the bottom 7% of the image simple, with no text.");
+  if (job.contact_mode === "overlay" && contacts.length && job.text_mode !== "template") lines.push("Keep the bottom 7% of the image simple, with no text.");
   if (b.colors.length) lines.push(`Brand colors: ${b.colors.join(", ")}.`);
   lines.push(`Aspect ratio ${job.aspect}. High-end, professional Instagram/Facebook design. Sharp, high quality.`);
   return lines.join("\n");
@@ -1170,27 +1227,35 @@ async function runCaption(job: Job, b: Business): Promise<"done"> {
 /** Re-stamp edited text on the same AI image – no AI call, no cost. */
 export async function retextJob(
   parentId: number,
-  t: { headline: string; subtext: string; cta: string; position?: string; extras?: Extras }
+  t: { headline: string; subtext: string; cta: string; items?: string[]; position?: string; extras?: Extras },
+  kind: "retext" | "variant" = "retext"
 ): Promise<number> {
   const parent = getJob(parentId);
   if (!parent || parent.status !== "done" || !parent.raw_file || !parent.plan) throw new Error("Tamamlanmış içerik bulunamadı.");
   // Text fields only matter when the system stamps the text; badges/frame work in every mode.
   const b = getBusiness(parent.business_id);
   if (!b) throw new Error("İşletme bulunamadı.");
-  const position = TEXT_POSITIONS.some((p) => p.id === t.position) ? t.position! : parent.text_position;
+  const position = t.position ? cleanTextPlace(parent.text_mode, t.position) : parent.text_position;
   const plan: Plan =
-    parent.text_mode === "system"
-      ? { ...parent.plan, headline: t.headline.trim(), subtext: t.subtext.trim(), cta: t.cta.trim() }
+    parent.text_mode === "system" || parent.text_mode === "template"
+      ? {
+          ...parent.plan,
+          headline: t.headline.trim(),
+          subtext: t.subtext.trim(),
+          cta: t.cta.trim(),
+          ...(parent.text_mode === "template" && t.items ? { items: cleanItems(t.items) } : {}),
+        }
       : parent.plan;
   const info = getDb()
     .prepare(
       `INSERT INTO jobs (business_id, kind, parent_id, status, step, content_type, aspect, logo_mode, contact_mode, logo_asset_id,
         text_mode, text_position, auto_approve, note, asset_ids, plan, caption, hashtags, text_model, image_model, raw_file, profile_id, profile_name,
         composition, extras)
-       VALUES (?, 'retext', ?, 'running', 'Metin basılıyor', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       VALUES (?, ?, ?, 'running', 'Metin basılıyor', ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       parent.business_id,
+      kind,
       parent.id,
       parent.content_type,
       parent.aspect,
@@ -1262,4 +1327,69 @@ export function analyzeAssets(ids: number[]) {
       }
     }
   });
+}
+
+// ---------- headline variants (v16) ----------
+
+/**
+ * A/B text variants on the same AI image: one cheap text-model call writes alternative
+ * headline/subtext/cta (+ feature rows) sets, then each is stamped for free like "retext".
+ */
+export async function createVariants(parentId: number, count = 3): Promise<number[]> {
+  const parent = getJob(parentId);
+  if (!parent || parent.status !== "done" || !parent.raw_file || !parent.plan) throw new Error("Tamamlanmış içerik bulunamadı.");
+  if (parent.text_mode !== "system" && parent.text_mode !== "template")
+    throw new Error("Varyantlar yalnızca yazıyı sistemin bastığı içeriklerde yapılabilir.");
+  const b = getBusiness(parent.business_id);
+  if (!b) throw new Error("İşletme bulunamadı.");
+  const ms = getModelSettings(parent.profile_id);
+  if (!ms.textModel || !ms.textProviderId) throw new Error("Model profilinde metin modeli eksik.");
+  const n = Math.max(2, Math.min(3, count));
+  const tpl = parent.text_mode === "template";
+  const p = parent.plan;
+  const avoid = avoidTerms(b.avoid);
+  const { text, cost } = await chatText({
+    provider: getProvider(ms.textProviderId),
+    model: ms.textModel,
+    system:
+      "Sosyal medya reklam metni varyantları yazan deneyimli bir metin yazarısın. Aynı görsel için A/B testi yapılacak. Yalnızca JSON döndür.",
+    user: [
+      `İŞLETME:\n${businessBlock(b)}`,
+      `İÇERİK AMACI: ${contentTypeLabel(parent.content_type)}`,
+      `MEVCUT METİNLER: başlık "${p.headline}", destek metni "${p.subtext}", CTA "${p.cta}"${tpl && p.items?.length ? `, maddeler: ${p.items.map((x) => `"${x}"`).join(", ")}` : ""}`,
+      `GÖREV: Bu metinlere ${n} FARKLI alternatif yaz. Her biri farklı bir açıdan yaklaşsın (ör. fayda, merak, aciliyet, güven). Başlık en fazla ${tpl ? 5 : 6} kelime, destek metni en fazla 12 kelime, CTA en fazla 3 kelime.${tpl ? " Maddeleri (items) aynı sayıda yaz; bilgileri yalnızca mevcut maddelerden ve işletme bilgilerinden al, UYDURMA." : ""}`,
+      avoid.length ? `KULLANMA: ${avoid.join(", ")}` : "",
+      `Yanıt: {"variants": [{"headline": "", "subtext": "", "cta": ""${tpl ? ', "items": []' : ""}, "angle": "kısa açı adı"}]}`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    images: [],
+    json: true,
+    reasoning: "low",
+    maxTokens: 1200,
+    tag: { business_id: b.id, job_id: parent.id, kind: "variants" },
+  });
+  let list: { headline?: unknown; subtext?: unknown; cta?: unknown; items?: unknown }[] = [];
+  try {
+    const j = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+    list = Array.isArray(j.variants) ? j.variants : [];
+  } catch {
+    throw new Error("Model geçerli varyant döndürmedi; tekrar deneyin.");
+  }
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, max) : "");
+  const clean = list
+    .map((v) => ({
+      headline: str(v.headline, 200),
+      subtext: str(v.subtext, 300),
+      cta: str(v.cta, 100) || p.cta,
+      items: tpl ? (cleanItems(v.items).length ? cleanItems(v.items) : p.items ?? []) : undefined,
+    }))
+    .filter((v) => v.headline)
+    .slice(0, n);
+  if (!clean.length) throw new Error("Model varyant döndürmedi; tekrar deneyin.");
+  const ids: number[] = [];
+  for (const v of clean) ids.push(await retextJob(parent.id, v, "variant"));
+  const share = cost / ids.length;
+  for (const id of ids) updateJob(id, { cost: share });
+  return ids;
 }

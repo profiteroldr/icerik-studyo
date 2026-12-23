@@ -54,7 +54,7 @@ export async function fitToCanvas(raw: Buffer, w: number, h: number): Promise<Bu
 }
 
 /** Render a line/paragraph of text that fits inside width x height (auto font size). */
-async function renderText(text: string, family: string, file: string, color: string, width: number, height: number) {
+async function renderText(text: string, family: string, file: string, color: string, width: number, height: number, align: "centre" | "left" = "centre") {
   const r = await sharp({
     text: {
       text: `<span foreground="${color}">${esc(text)}</span>`,
@@ -62,7 +62,26 @@ async function renderText(text: string, family: string, file: string, color: str
       fontfile: fontPath(file),
       width: Math.max(10, Math.round(width)),
       height: Math.max(10, Math.round(height)),
-      align: "centre",
+      align,
+      rgba: true,
+      wrap: "word",
+    },
+  })
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  return { data: r.data, w: r.info.width, h: r.info.height };
+}
+
+/** Fixed-size text (px) wrapped to width – keeps sizes consistent between rows. */
+async function renderSized(text: string, family: string, file: string, color: string, width: number, px: number, align: "centre" | "left" = "left") {
+  const r = await sharp({
+    text: {
+      text: `<span foreground="${color}">${esc(text)}</span>`,
+      font: `${family} ${Math.max(8, Math.round(px))}`,
+      fontfile: fontPath(file),
+      width: Math.max(10, Math.round(width)),
+      dpi: 72,
+      align,
       rgba: true,
       wrap: "word",
     },
@@ -171,13 +190,183 @@ export type OverlayText = {
   headline: string;
   subtext: string;
   cta: string;
-  position: string; // ust | orta | alt
+  position: string; // ust | orta | alt  (template: sol | sag | ust | alt)
   fontId: string;
   accent?: string;
+  /** v16 "template" mode: a system-designed text panel (logo, headline, subtext, feature rows, CTA button, contact). */
+  template?: boolean;
+  items?: string[];
 };
 
+function rgbHex(r: number, g: number, b: number) {
+  return "#" + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+}
+
+/** Text panel for the "template" mode – everything typographic is drawn by the system, so it is always spelled right. */
+async function composePanel(
+  base: Buffer,
+  w: number,
+  h: number,
+  t: OverlayText,
+  o: { logo?: Buffer | null; contact?: string[]; colors?: string[] }
+): Promise<OverlayOptions[]> {
+  const side = ["sol", "sag", "ust", "alt"].includes(t.position) ? t.position : "sol";
+  const vertical = side === "sol" || side === "sag";
+  const pw = vertical ? Math.round(w * 0.48) : w;
+  const ph = vertical ? h : Math.round(h * 0.46);
+  const px = side === "sag" ? w - pw : 0;
+  const py = side === "alt" ? h - ph : 0;
+  const fonts = fontSet(t.fontId);
+
+  // Panel tint = the photo's own colour there, so the panel blends into the backdrop.
+  const st = await sharp(base).extract({ left: px, top: py, width: pw, height: ph }).stats();
+  const [mr, mg, mb] = [st.channels[0].mean, st.channels[1].mean, st.channels[2].mean];
+  const lum = (0.299 * mr + 0.587 * mg + 0.114 * mb) / 255;
+  const darkText = lum > 0.5;
+  const color = darkText ? "#161616" : "#ffffff";
+  const muted = darkText ? "#3a3a3a" : "#ececec";
+  const tint = rgbHex(mr, mg, mb);
+  const accent = hexToRgb(t.accent ?? "") ? t.accent! : darkText ? "#1f2430" : "#ffffff";
+  const ctaColor = /whatsapp/i.test(t.cta) ? "#1FAF54" : accent;
+
+  const layers: OverlayOptions[] = [];
+  // Scrim: solid on the outer edge, fading out towards the photo.
+  const grad =
+    side === "sol"
+      ? `x1="0" y1="0" x2="1" y2="0"`
+      : side === "sag"
+        ? `x1="1" y1="0" x2="0" y2="0"`
+        : side === "ust"
+          ? `x1="0" y1="0" x2="0" y2="1"`
+          : `x1="0" y1="1" x2="0" y2="0"`;
+  layers.push({
+    input: Buffer.from(
+      `<svg width="${pw}" height="${ph}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="g" ${grad}><stop offset="0" stop-color="${tint}" stop-opacity="0.9"/><stop offset="0.72" stop-color="${tint}" stop-opacity="0.82"/><stop offset="1" stop-color="${tint}" stop-opacity="0"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#g)"/></svg>`
+    ),
+    top: py,
+    left: px,
+  });
+
+  const pad = Math.round(w * 0.055);
+  const cw = vertical ? Math.round(pw - pad * 1.6) : Math.round(w * 0.86);
+  const cx = side === "sag" ? px + pw - pad - cw : vertical ? px + pad : Math.round((w - cw) / 2);
+  const align: "left" | "centre" = vertical ? "left" : "centre";
+  const avail = (vertical ? ph : ph * 0.92) - pad * 2;
+
+  type El = { kind: "img"; data: Buffer; w: number; h: number; dx?: number } | { kind: "gap"; h: number };
+  async function build(k: number) {
+    const els: El[] = [];
+    const g = Math.round(h * 0.022 * k);
+    if (o.logo) {
+      const lg = await sharp(o.logo)
+        .resize({ width: Math.round(cw * 0.6), height: Math.round(w * 0.11 * k), fit: "inside" })
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      els.push({ kind: "img", data: lg.data, w: lg.info.width, h: lg.info.height }, { kind: "gap", h: Math.round(g * 1.3) });
+    }
+    if (t.headline) {
+      const r = await renderSized(t.headline, fonts.head.family, fonts.head.file, color, cw, w * (vertical ? 0.068 : 0.072) * k, align);
+      els.push({ kind: "img", ...r });
+      const bw = Math.round(cw * 0.16);
+      const bh = Math.max(4, Math.round(h * 0.0055));
+      els.push(
+        { kind: "gap", h: Math.round(g * 0.7) },
+        { kind: "img", data: Buffer.from(`<svg width="${bw}" height="${bh}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" rx="${bh / 2}" fill="${accent}"/></svg>`), w: bw, h: bh },
+        { kind: "gap", h: Math.round(g * 0.9) }
+      );
+    }
+    if (t.subtext) {
+      const r = await renderSized(t.subtext, fonts.body.family, fonts.body.file, muted, cw, w * 0.034 * k, align);
+      els.push({ kind: "img", ...r }, { kind: "gap", h: g });
+    }
+    const items = (t.items ?? []).filter(Boolean).slice(0, 5);
+    const rows: { data: Buffer; w: number; h: number }[] = [];
+    for (const it of items) {
+      const d = Math.round(w * (vertical ? 0.036 : 0.032) * k);
+      const tx = await renderSized(it, fonts.body.family, fonts.body.file, color, vertical ? cw - d * 1.7 : cw * 0.45, d * 0.82, "left");
+      const rowH = Math.max(d, tx.h);
+      const iconColor = accent;
+      const check = textColorFor(iconColor);
+      const svg = `<svg width="${Math.round(d * 1.7 + tx.w)}" height="${rowH}" xmlns="http://www.w3.org/2000/svg"><g transform="translate(0,${Math.round((rowH - d) / 2)})"><circle cx="${d / 2}" cy="${d / 2}" r="${d / 2}" fill="${iconColor}"/><path d="M ${d * 0.28} ${d * 0.53} L ${d * 0.44} ${d * 0.69} L ${d * 0.74} ${d * 0.35}" stroke="${check}" stroke-width="${Math.max(2, d * 0.11)}" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg>`;
+      const row = await sharp(Buffer.from(svg))
+        .composite([{ input: tx.data, left: Math.round(d * 1.7), top: Math.round((rowH - tx.h) / 2) }])
+        .png()
+        .toBuffer({ resolveWithObject: true });
+      rows.push({ data: row.data, w: row.info.width, h: row.info.height });
+    }
+    if (vertical) for (const r of rows) els.push({ kind: "img", ...r }, { kind: "gap", h: Math.round(g * 0.7) });
+    else {
+      // Top/bottom panel: feature rows side by side, wrapped into centred lines.
+      const sp = Math.round(w * 0.04 * k);
+      let line: typeof rows = [];
+      const flush = async () => {
+        if (!line.length) return;
+        const lw = line.reduce((a, r) => a + r.w, 0) + sp * (line.length - 1);
+        const lh = Math.max(...line.map((r) => r.h));
+        let x = 0;
+        const comp = line.map((r) => {
+          const o = { input: r.data, left: x, top: Math.round((lh - r.h) / 2) };
+          x += r.w + sp;
+          return o;
+        });
+        const img = await sharp({ create: { width: lw, height: lh, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+          .composite(comp)
+          .png()
+          .toBuffer();
+        els.push({ kind: "img", data: img, w: lw, h: lh }, { kind: "gap", h: Math.round(g * 0.6) });
+        line = [];
+      };
+      for (const r of rows) {
+        const cur = line.reduce((a, x) => a + x.w + sp, 0);
+        if (line.length && cur + r.w > cw) await flush();
+        line.push(r);
+      }
+      await flush();
+    }
+    if (items.length) els.push({ kind: "gap", h: Math.round(g * 0.6) });
+    if (t.cta) {
+      const r = await renderSized(t.cta, fonts.head.family, fonts.head.file, textColorFor(ctaColor), cw - w * 0.09 * k, w * 0.03 * k, "centre");
+      const padX = Math.round(w * 0.045 * k);
+      const padY = Math.round(w * 0.022 * k);
+      const bw = r.w + padX * 2;
+      const bh = r.h + padY * 2;
+      const pill = await sharp(Buffer.from(`<svg width="${bw}" height="${bh}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" rx="${Math.round(bh / 2)}" fill="${ctaColor}"/></svg>`))
+        .composite([{ input: r.data, left: padX, top: padY }])
+        .png()
+        .toBuffer();
+      els.push({ kind: "img", data: pill, w: bw, h: bh }, { kind: "gap", h: g });
+    }
+    if (o.contact?.length) {
+      const r = await renderSized(o.contact.join("  •  "), fonts.body.family, fonts.body.file, muted, cw, w * 0.02 * k, align);
+      els.push({ kind: "img", ...r });
+    }
+    while (els.length && els[els.length - 1].kind === "gap") els.pop();
+    const total = els.reduce((a, e) => a + e.h, 0);
+    return { els, total };
+  }
+
+  let k = 1;
+  let built = await build(k);
+  for (let i = 0; i < 5 && built.total > avail; i++) {
+    k *= 0.86;
+    built = await build(k);
+  }
+  let y = side === "alt" ? py + ph - pad - built.total : side === "ust" ? py + pad : py + Math.round((ph - built.total) / 2);
+  y = Math.max(0, y);
+  for (const e of built.els) {
+    if (e.kind === "gap") {
+      y += e.h;
+      continue;
+    }
+    const left = align === "left" ? cx : Math.round(cx + (cw - e.w) / 2);
+    if (y + e.h <= h) layers.push({ input: e.data, top: Math.round(y), left: Math.max(0, left) });
+    y += e.h;
+  }
+  return layers;
+}
+
 /** Fit the AI image to exact pixel size and optionally stamp text, logo and contact bar. */
-export async function composeFinal(opts: {
+export async function composeFinal(input: {
   raw: Buffer;
   aspect: string;
   logo?: Buffer | null;
@@ -189,10 +378,18 @@ export async function composeFinal(opts: {
   extras?: ExtrasIn | null;
   colors?: string[];
 }): Promise<Buffer> {
+  let opts = input;
   const { w, h } = aspectInfo(opts.aspect);
   const base = await fitToCanvas(opts.raw, w, h);
   const layers: OverlayOptions[] = [];
   const fonts = fontSet(opts.text?.fontId ?? opts.fontId);
+
+  // ---- template panel (logo, texts, feature rows, button and contact all inside the panel) ----
+  const tpl = opts.text?.template ? opts.text : null;
+  if (tpl) {
+    layers.push(...(await composePanel(base, w, h, tpl, { logo: opts.logo, contact: opts.contact, colors: opts.colors })));
+    opts = { ...opts, logo: null, contact: [], text: null };
+  }
 
   // ---- contact bar ----
   let barH = 0;
@@ -309,7 +506,13 @@ export async function composeFinal(opts: {
       const svg = `<svg width="${w}" height="${h - barH}" xmlns="http://www.w3.org/2000/svg"><rect x="${m}" y="${m}" width="${w - m * 2}" height="${fh}" rx="${Math.round(w * 0.012)}" fill="none" stroke="${c0}" stroke-opacity="0.9" stroke-width="${sw}"/></svg>`;
       layers.push({ input: Buffer.from(svg), top: 0, left: 0 });
     }
-    const corners = planCorners({ logoCorner: opts.logo ? pos : null, textPosition: t && (t.headline || t.subtext || t.cta) ? t.position : null, extras: ex });
+    const corners = tpl
+      ? planCorners({
+          logoCorner: tpl.position === "sol" ? "sol-ust" : tpl.position === "sag" ? "sag-ust" : null,
+          textPosition: tpl.position === "ust" || tpl.position === "alt" ? tpl.position : null,
+          extras: ex,
+        })
+      : planCorners({ logoCorner: opts.logo ? pos : null, textPosition: t && (t.headline || t.subtext || t.cta) ? t.position : null, extras: ex });
     const m = Math.round(w * 0.045);
     if (ex.discount && corners.discount) {
       const d = Math.round(w * 0.2);

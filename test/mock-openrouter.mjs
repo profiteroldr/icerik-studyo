@@ -89,7 +89,12 @@ const server = http.createServer(async (req, res) => {
       return send(200, { choices: [{ message: { content: "Bej renkli keten kumaş topu; mat, doğal dokulu ve ince dokumalı yüzey." } }], usage: { cost: 0.0004, prompt_tokens: 1060, completion_tokens: 336 } });
     }
     if (typeof sys === "string" && sys.includes("FORMATI olarak")) {
-      return send(200, { choices: [{ message: { content: JSON.stringify({ name: "İndirim kartı", content_type: "kampanya", composition: "studio", text_position: "ust", full_design: "1", summary_tr: "Ürün ortada büyük, açık bej düz fon ve yumuşak gölge. Üstte 3-4 kelimelik BÜYÜK HARF başlık, altında tek satır fayda, altta yuvarlak köşeli CTA düğmesi. Sol üstte kırmızı indirim rozeti. Sade ve premium.", summary_en: "Product centered and large on a plain light beige backdrop with a soft shadow; generous empty space in the top third; premium minimal look." }) } }], usage: { cost: 0.0019, prompt_tokens: 1500, completion_tokens: 260 } });
+      return send(200, { choices: [{ message: { content: JSON.stringify({ name: "İndirim kartı", content_type: "kampanya", composition: "studio", text_position: "ust", full_design: "1", panel_side: "sol", summary_tr: "Ürün ortada büyük, açık bej düz fon ve yumuşak gölge. Üstte 3-4 kelimelik BÜYÜK HARF başlık, altında tek satır fayda, altta yuvarlak köşeli CTA düğmesi. Sol üstte kırmızı indirim rozeti. Sade ve premium.", summary_en: "Product centered and large on a plain light beige backdrop with a soft shadow; generous empty space in the top third; premium minimal look." }) } }], usage: { cost: 0.0019, prompt_tokens: 1500, completion_tokens: 260 } });
+    }
+    if (typeof sys === "string" && sys.includes("A/B testi")) {
+      const tpl = text.includes('"items"');
+      const v = (h, s2, c, a) => ({ headline: h, subtext: s2, cta: c, angle: a, ...(tpl ? { items: ["Metre ile satış", "Numune gönderimi", "Hızlı kargo"] } : {}) });
+      return send(200, { choices: [{ message: { content: JSON.stringify({ variants: [v("Dokusuna Dokunun", "Doğal keten, zamansız renk", "Numune İste", "merak"), v("Bu Sezon Keten", "Sınırlı stok, hemen seç", "Hemen Yaz", "aciliyet"), v("Kaliteyi Hissedin", "20 yıllık tekstil deneyimi", "İncele", "güven")] }) } }], usage: { cost: 0.0011, prompt_tokens: 900, completion_tokens: 220 } });
     }
     if (typeof sys === "string" && sys.includes("modelist")) {
       return send(200, { choices: [{ message: { content: "Yüksek bel, midi boy, pileli A kesim etek; düz bel bandı." } }], usage: { cost: 0.0004, prompt_tokens: 900, completion_tokens: 30 } });
@@ -131,7 +136,7 @@ const server = http.createServer(async (req, res) => {
       image_prompt: "Premium flat lay of fabric rolls on warm beige background, soft daylight, headline at top in elegant serif.",
       caption: fixing ? "Yeni sezon kumaşlarımız raflarda! 🧵\n\nDoğal dokular ve zamansız renklerle koleksiyonunuzu yenileyin." : "Yeni sezon kumaşlarımız raflarda, ucuz değil kaliteli! 🧵 #kumaş",
       hashtags: ["#kumaş", "#kumas toptan", "kumaşçı", "#tekstil", "#yenisezon", "#fazla"],
-      ...(text.includes("TAM TASARIM") ? { items: ["Metre ile", "Kilogram ile", "1–2 metre numune gönderimi", "Türkiye'nin her yerine gönderim"] } : {}),
+      ...(text.includes("TAM TASARIM") || text.includes("YAZI PANELİ") ? { items: ["Metre ile", "Kilogram ile", "1–2 metre numune gönderimi", "Türkiye'nin her yerine gönderim"] } : {}),
     };
     return send(200, { choices: [{ message: { role: "assistant", content: "```json\n" + JSON.stringify(plan) + "\n```" } }], usage: { cost: 0.0021, prompt_tokens: 1740, completion_tokens: 489 } });
   }
