@@ -3,6 +3,7 @@ import { HttpError, intParam, json, route } from "@/lib/http";
 import { businessFields } from "@/lib/businessInput";
 import { fileInUse, getAsset, getBusiness, listAssets } from "@/lib/repo";
 import { deleteDataFile } from "@/lib/storage";
+import { getSector } from "@/lib/sectors";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,7 +11,8 @@ export const GET = route<Ctx>(async (_req, { params }) => {
   const id = intParam((await params).id);
   const b = getBusiness(id);
   if (!b) throw new HttpError(404, "İşletme bulunamadı.");
-  return json({ ...b, assets: listAssets(id) });
+  const sc = getSector(b.sector_id);
+  return json({ ...b, assets: listAssets(id), sector_name: sc?.name ?? "", categories: sc?.categories ?? [] });
 });
 
 export const PUT = route<Ctx>(async (req, { params }) => {

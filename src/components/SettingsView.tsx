@@ -3,6 +3,7 @@ import { ask, notify } from "./Dialogs";
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import ProfilesCard from "./ProfilesCard";
+import SectorsCard from "./SectorsCard";
 import { CONTENT_TYPES, contentTypeDisplay, IMAGE_SIZES, PROVIDER_TYPES, REASONING_LEVELS } from "@/lib/content";
 
 type Provider = { id: number; name: string; type: string; base_url: string; key_masked: string; last_text_model: string; last_image_model: string };
@@ -462,6 +463,7 @@ export default function SettingsView() {
       <ProfilesCard providers={providers} />
       <GenSettingsCard settings={settings} reload={reload} />
       <Prompts settings={settings} reload={reload} />
+      <SectorsCard />
       <MannequinPrompts settings={settings} reload={reload} />
       <Account />
       <Backup />

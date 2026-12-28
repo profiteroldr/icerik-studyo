@@ -28,6 +28,9 @@ export const PATCH = route<Ctx>(async (req, { params }) => {
     const keep = usesFor(t).some((u) => u.id === a.wear_mode);
     getDb().prepare("UPDATE assets SET product_type = ?, wear_mode = ? WHERE id = ?").run(t, keep ? a.wear_mode : "auto", id);
   }
+  if ("category" in b) {
+    getDb().prepare("UPDATE assets SET category = ? WHERE id = ?").run(String(b.category ?? "").trim().slice(0, 60), id);
+  }
   if ("wear_mode" in b) {
     const cur = getAsset(id)!;
     const w = String(b.wear_mode ?? "");

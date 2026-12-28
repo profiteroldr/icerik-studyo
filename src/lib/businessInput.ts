@@ -1,6 +1,7 @@
 import { HttpError } from "./http";
 import { ASPECTS, cleanStyling, COMPOSITIONS, CONTENT_TYPES, isOneOf, LOGO_POSITIONS, PLACEMENT_MODES, TEXT_MODES, TEXT_POSITIONS, PANEL_SIDES } from "./content";
 import { FONT_SETS } from "./fonts";
+import { getDb } from "./db";
 
 const TEXT_FIELDS = ["name", "sector", "description", "phone", "email", "instagram", "website", "address", "tone", "audience", "avoid", "style_summary"] as const;
 
@@ -17,6 +18,13 @@ export function businessFields(b: Record<string, unknown>) {
       .slice(0, 6);
     out.colors = JSON.stringify(colors.map((c) => c.toUpperCase()));
   }
+  if ("sector_id" in b) {
+    const ok = getDb().prepare("SELECT 1 FROM sectors WHERE id = ?").get(String(b.sector_id ?? ""));
+    if (!ok) throw new HttpError(400, "Geçersiz sektör.");
+    out.sector_id = String(b.sector_id);
+  }
+  if ("use_mannequin" in b) out.use_mannequin = b.use_mannequin ? 1 : 0;
+  if ("use_patterns" in b) out.use_patterns = b.use_patterns ? 1 : 0;
   if ("logo_position" in b) {
     if (!isOneOf(LOGO_POSITIONS, b.logo_position)) throw new HttpError(400, "Geçersiz logo konumu.");
     out.logo_position = b.logo_position as string;

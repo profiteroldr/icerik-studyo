@@ -1,4 +1,5 @@
 import Database from "better-sqlite3";
+import { BUILTIN_SECTORS } from "./sectorSeeds";
 import { CONTENT_TYPES, guessProductType, LEGACY_WEAR, nearestAspect } from "./content";
 import { DB_PATH, ensureDirs } from "./paths";
 
@@ -371,6 +372,32 @@ const MIGRATIONS: (string | ((db: Database.Database) => void))[] = [
   ALTER TABLE formats ADD COLUMN design_mode TEXT NOT NULL DEFAULT 'ai';
   ALTER TABLE formats ADD COLUMN panel_side TEXT NOT NULL DEFAULT 'sol';
   `,
+  // v17: sector templates + per-business sections
+  (db) => {
+    db.exec(`
+      CREATE TABLE sectors (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        use_mannequin INTEGER NOT NULL DEFAULT 0,
+        use_patterns INTEGER NOT NULL DEFAULT 0,
+        categories TEXT NOT NULL DEFAULT '[]',
+        guide_tr TEXT NOT NULL DEFAULT '',
+        guide_en TEXT NOT NULL DEFAULT '',
+        builtin INTEGER NOT NULL DEFAULT 0,
+        sort INTEGER NOT NULL DEFAULT 100
+      );
+      ALTER TABLE businesses ADD COLUMN sector_id TEXT NOT NULL DEFAULT 'tekstil';
+      ALTER TABLE businesses ADD COLUMN use_mannequin INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE businesses ADD COLUMN use_patterns INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE assets ADD COLUMN category TEXT NOT NULL DEFAULT '';
+    `);
+    const ins = db.prepare(
+      "INSERT INTO sectors (id, name, use_mannequin, use_patterns, categories, guide_tr, guide_en, builtin, sort) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)"
+    );
+    BUILTIN_SECTORS.forEach((s, i) =>
+      ins.run(s.id, s.name, s.use_mannequin, s.use_patterns, JSON.stringify(s.categories), s.guide_tr, s.guide_en, (i + 1) * 10)
+    );
+  },
 ];
 
 function migrate(db: Database.Database) {

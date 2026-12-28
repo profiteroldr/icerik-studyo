@@ -28,7 +28,12 @@ const EMPTY: Form = {
   logo_position: "sag-ust",
   font: "montserrat",
   style_summary: "",
+  sector_id: "genel",
+  use_mannequin: 0,
+  use_patterns: 0,
 };
+
+type SectorInfo = { id: string; name: string; use_mannequin: number; use_patterns: number; categories: string[] };
 
 const DEF_LABELS: Record<string, string> = {
   content_type: "Tür",
@@ -56,9 +61,11 @@ export default function BusinessEditor({ id }: { id: number | null }) {
   const [fonts, setFonts] = useState<FontInfo[]>([]);
   const [styleBusy, setStyleBusy] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [sectors, setSectors] = useState<SectorInfo[]>([]);
 
   useEffect(() => {
     api<{ fonts: FontInfo[] }>("/api/settings").then((s) => setFonts(s.fonts)).catch(() => {});
+    api<SectorInfo[]>("/api/sectors").then(setSectors).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -147,7 +154,35 @@ export default function BusinessEditor({ id }: { id: number | null }) {
         <h2>Temel bilgiler</h2>
         <div className="grid2">
           {text("name", "İşletme adı *")}
-          {text("sector", "Sektör", "Örn: kumaş toptan ve perakende")}
+          {text("sector", "Ne iş yapıyor?", "Örn: kumaş toptan ve perakende")}
+        </div>
+        <div className="grid2">
+          <label className="field">
+            <span>Sektör şablonu</span>
+            <select
+              value={form.sector_id}
+              onChange={(e) => {
+                const sc = sectors.find((x) => x.id === e.target.value);
+                setForm((f) => ({ ...f, sector_id: e.target.value, use_mannequin: sc?.use_mannequin ?? f.use_mannequin, use_patterns: sc?.use_patterns ?? f.use_patterns }));
+              }}
+            >
+              {sectors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+            </select>
+            <span className="muted small" style={{ fontWeight: 400, marginTop: 4 }}>
+              Ürün kategorilerini ve yapay zekâya gidecek sektör talimatlarını belirler. Şablonlar Ayarlar → Sektörler'den düzenlenir.
+            </span>
+          </label>
+          <div className="field">
+            <span>İçerik Üret'te görünecek bölümler</span>
+            <label className="check">
+              <input type="checkbox" checked={!!form.use_mannequin} onChange={(e) => set("use_mannequin", e.target.checked ? 1 : 0)} />
+              <span>Manken (ürünü manken üzerinde gösterme)</span>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={!!form.use_patterns} disabled={!form.use_mannequin} onChange={(e) => set("use_patterns", e.target.checked ? 1 : 0)} />
+              <span>Kalıp (kumaştan kalıba göre dikilmiş kıyafet)</span>
+            </label>
+          </div>
         </div>
         <label className="field">
           <span>Hizmet / ürünler hakkında kısa bilgi</span>
@@ -336,7 +371,17 @@ export default function BusinessEditor({ id }: { id: number | null }) {
           </div>
           <h3>Ürün</h3>
           <div className="muted small">Görsele tıklayarak yapay zekânın kullanacağı tanımı görebilir ve düzeltebilirsin. Tanımı olan görseller metin modeline görsel yerine yazı olarak gider (daha ucuz).</div>
-          <AssetPicker businessId={id} kind="product" assets={assets} onUploaded={onUploaded} onDelete={deleteAsset} onAssetsChange={setAssets} />
+          <AssetPicker
+            businessId={id}
+            kind="product"
+            assets={assets}
+            onUploaded={onUploaded}
+            onDelete={deleteAsset}
+            onAssetsChange={setAssets}
+            useMannequin={!!form.use_mannequin}
+            usePatterns={!!form.use_patterns}
+            categories={sectors.find((x) => x.id === form.sector_id)?.categories ?? []}
+          />
           <div className="muted small">Kişi içeren görseller için <a href="/mankenler">Mankenler</a> bölümünü kullan.</div>
         </div>
       )}

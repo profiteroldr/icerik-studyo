@@ -1,4 +1,4 @@
-export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string; wear_mode?: string; product_type?: string; default_pattern_id?: number | null };
+export type Asset = { id: number; business_id: number; kind: string; file: string; original_name: string; width: number; height: number; description: string; analysis_status: string; warning: string; source_url?: string; wear_mode?: string; product_type?: string; default_pattern_id?: number | null; category?: string };
 export type Business = {
   id: number;
   name: string;
@@ -18,6 +18,11 @@ export type Business = {
   font: string;
   style_summary: string;
   defaults?: BusinessDefaults;
+  sector_id: string;
+  sector_name?: string;
+  categories?: string[];
+  use_mannequin: number;
+  use_patterns: number;
   job_count?: number;
   logo_file?: string | null;
   assets?: Asset[];

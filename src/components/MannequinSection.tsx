@@ -15,6 +15,7 @@ export default function MannequinSection({
   selectedProducts,
   onAssetChange,
   hideMannequin,
+  usePatterns = true,
 }: {
   mannequinId: number | null;
   setMannequinId: (id: number | null) => void;
@@ -23,6 +24,8 @@ export default function MannequinSection({
   selectedProducts: Asset[];
   onAssetChange: (a: Asset) => void;
   hideMannequin?: boolean;
+  /** v17: business has the pattern section turned off → no "Kalıp" use for fabrics. */
+  usePatterns?: boolean;
 }) {
   const [list, setList] = useState<Mannequin[]>([]);
   const [patterns, setPatterns] = useState<Pattern[]>([]);
@@ -41,7 +44,10 @@ export default function MannequinSection({
     </label>
   );
 
-  const useOf = (a: Asset) => normalizeUse(styling.wear?.[String(a.id)] ?? a.wear_mode);
+  const useOf = (a: Asset) => {
+    const u = normalizeUse(styling.wear?.[String(a.id)] ?? a.wear_mode);
+    return !usePatterns && u === "fabric_pattern" ? "auto" : u;
+  };
   const setUse = (a: Asset, v: string) => {
     const wear = { ...(styling.wear ?? {}) };
     if (v === normalizeUse(a.wear_mode)) delete wear[String(a.id)];
@@ -161,7 +167,7 @@ export default function MannequinSection({
                     {PRODUCT_TYPES.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
                   </select>
                 </label>
-                {a.product_type === "fabric" ? (
+                {a.product_type === "fabric" && usePatterns ? (
                   <div className="field">
                     <span>{mannequinId ? "Mankende kullanım" : "Kullanım (manken seçilince)"}</span>
                     <div className="seg usebtns">
@@ -193,7 +199,7 @@ export default function MannequinSection({
                     <span>{mannequinId ? "Mankende kullanım" : "Kullanım (manken seçilince)"}</span>
                     <select value={useOf(a)} disabled={!mannequinId || !a.product_type} onChange={(e) => setUse(a, e.target.value)}>
                       <option value="auto">Otomatik (yapay zekâ seçsin){normalizeUse(a.wear_mode) === "auto" ? " · varsayılan" : ""}</option>
-                      {usesFor(a.product_type).map((o) => (
+                      {usesFor(a.product_type).filter((o) => usePatterns || o.id !== "fabric_pattern").map((o) => (
                         <option key={o.id} value={o.id}>
                           {o.label}
                           {o.id === normalizeUse(a.wear_mode) ? " · varsayılan" : ""}
@@ -202,7 +208,7 @@ export default function MannequinSection({
                     </select>
                   </label>
                 )}
-                {mannequinId && a.product_type === "fabric" && otherOpen[a.id] && (
+                {mannequinId && usePatterns && a.product_type === "fabric" && otherOpen[a.id] && (
                   <div className="usedrawer">
                     {[{ id: "auto", label: "Otomatik (yapay zekâ seçsin)" }, ...usesFor("fabric").filter((u) => u.id !== "fabric_pattern")].map((o) => (
                       <button
@@ -220,7 +226,7 @@ export default function MannequinSection({
                     ))}
                   </div>
                 )}
-                {mannequinId && useOf(a) === "fabric_pattern" && (
+                {mannequinId && usePatterns && useOf(a) === "fabric_pattern" && (
                   <div className="patpick">
                     {patterns.length === 0 ? (
                       <div className="muted small">Henüz kalıp yok. <a href="/kaliplar">Kalıplar</a> sayfasından ekle.</div>

@@ -20,6 +20,9 @@ export type Business = {
   font: string;
   style_summary: string;
   defaults: BusinessDefaults;
+  sector_id: string;
+  use_mannequin: number;
+  use_patterns: number;
   created_at: string;
   updated_at: string;
 };
@@ -57,6 +60,7 @@ export type Asset = {
   wear_mode: string;
   product_type: string;
   default_pattern_id: number | null;
+  category: string;
   created_at: string;
 };
 

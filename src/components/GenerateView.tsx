@@ -127,7 +127,7 @@ export default function GenerateView() {
     if (typeof d.auto_approve === "boolean") setAutoApprove(d.auto_approve);
     if (d.profile_id) setProfileId(d.profile_id);
     if (d.composition) setComposition(d.composition);
-    setMannequinId(d.mannequin_id ?? null);
+    setMannequinId(b.use_mannequin ? (d.mannequin_id ?? null) : null);
     setStyling(d.styling ?? {});
     setDefMsg("");
     if (pendingPlan.current) {
@@ -393,11 +393,24 @@ export default function GenerateView() {
                   <h2 style={{ margin: 0 }}>Ürün görselleri</h2>
                   <button className="btn small" onClick={() => setShowImport(true)}>Ürün linkinden ekle</button>
                 </div>
-                <AssetPicker businessId={biz.id} kind="product" assets={biz.assets} selected={selected} onToggle={toggle} onUploaded={onUploaded} onAssetsChange={setAssets} />
+                <AssetPicker
+                  businessId={biz.id}
+                  kind="product"
+                  assets={biz.assets}
+                  selected={selected}
+                  onToggle={toggle}
+                  onUploaded={onUploaded}
+                  onAssetsChange={setAssets}
+                  useMannequin={!!biz.use_mannequin}
+                  usePatterns={!!biz.use_patterns}
+                  categories={biz.categories ?? []}
+                />
                 <div className="muted small" style={{ marginTop: 10 }}>{selected.length} görsel seçili (en fazla 8)</div>
               </div>
 
+              {!!biz.use_mannequin && (
               <MannequinSection
+                usePatterns={!!biz.use_patterns}
                 mannequinId={mannequinId}
                 setMannequinId={setMannequinId}
                 styling={styling}
@@ -405,6 +418,7 @@ export default function GenerateView() {
                 selectedProducts={biz.assets.filter((a) => a.kind === "product" && selected.includes(a.id))}
                 onAssetChange={(a) => setAssets(biz.assets.map((x) => (x.id === a.id ? a : x)))}
               />
+              )}
 
               <div className="card stack">
                 {format && (

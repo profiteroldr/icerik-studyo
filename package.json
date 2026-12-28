@@ -1,6 +1,6 @@
 {
-  "name": "icerik-uretim-v16",
-  "version": "16.0.0",
+  "name": "icerik-uretim-v17",
+  "version": "17.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

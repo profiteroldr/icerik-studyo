@@ -1,3 +1,4 @@
+import { getSector } from "./sectors";
 import { getDb } from "./db";
 import crypto from "crypto";
 import { EXPRESSIONS, FRAMINGS, GAZES, MANNEQUIN_ROLES, normalizeUse, patternCategory, optEn, optLabel, OUTFITS, POSES, productTypeLabel, Styling, useInfo } from "./content";
@@ -260,6 +261,12 @@ function staticSystem(b: Business, contentType: string, fidelity = "guided") {
   const rules = dislikeRules(b);
   void fidelity;
   const guide = "";
+  const sector = getSector(b.sector_id);
+  const sectorGuide = sector?.guide_tr.trim()
+    ? `\n\nSEKTÖR: ${sector.name}\n${sector.guide_tr.trim()}`
+    : sector && sector.id !== "genel"
+      ? `\n\nSEKTÖR: ${sector.name}`
+      : "";
   return `${prompts.system}
 
 İÇERİK TÜRÜ: ${contentTypeLabel(contentType)}
@@ -272,7 +279,7 @@ ${typePrompt}${
 İŞLETME
 ${businessBlock(b)}${b.style_summary.trim() ? `\n\nMARKA STİLİ (tasarımlarda bu çizgiyi koru):\n${b.style_summary.trim()}` : ""}${
     rules.tr.length ? `\n\nBU İŞLETMEDE SIK YAPILAN HATALAR – KAÇIN:\n- ${rules.tr.join("\n- ")}` : ""
-  }`;
+  }${sectorGuide}`;
 }
 
 /** Most frequent thumbs-down reasons of this business become short rules. */
@@ -581,6 +588,12 @@ function outfitEn(job: Job, products: Asset[]): string {
 function mannequinPlanLines(job: Job, assets: Asset[]): string {
   const products = assets.filter((a) => a.kind === "product");
   const m = jobMannequin(job);
+  const b = getBusiness(job.business_id);
+  if (b && !b.use_mannequin) {
+    // v17: no mannequin section → the sector category describes the product
+    const cats = products.map((a, i) => (a.category ? `Ürün ${i + 1}: ${a.category}` : "")).filter(Boolean);
+    return cats.length ? `ÜRÜN KATEGORİLERİ: ${cats.join("; ")}.` : "";
+  }
   const typed = products.map((a, i) => (a.product_type ? `Ürün ${i + 1}: ${productTypeLabel(a.product_type)}` : "")).filter(Boolean);
   if (!m) return typed.length ? `ÜRÜN TİPLERİ: ${typed.join("; ")}.` : "";
   const st = job.styling ?? {};
@@ -888,7 +901,9 @@ function imagePrompt(
     lines.push("Reference images (in attached order):");
     refs.forEach((a, i) => {
       const n = i + 1 + offset;
-      if (a.kind === "product")
+      if (a.kind === "product" && !b.use_mannequin)
+        lines.push(`- Image ${n}: the product${a.category ? ` (category: "${a.category}")` : ""}. Keep it exactly identical (shape, color, pattern, label, proportions).`);
+      else if (a.kind === "product")
         lines.push(`- Image ${n}: the product${a.product_type ? ` (a ${TYPE_EN[a.product_type] ?? "product"})` : ""}${a.product_type === "fabric" ? ". Reproduce its color, pattern, weave and texture exactly" : ". Keep it exactly identical (shape, color, pattern, label, proportions)"}.`);
       else if (a.kind === "model") lines.push(`- Image ${n}: the model. Preserve the person's face and identity exactly.`);
       else if (a.kind === "logo") lines.push(`- Image ${n}: the brand logo. Place it as provided; do not redraw or alter it.`);
@@ -911,6 +926,8 @@ function imagePrompt(
   }
   const guideEn = getFormat(job.format_id)?.summary_en.trim();
   if (guideEn) lines.push(`Format rules (from the brand's example post): ${guideEn}`);
+  const sectorEn = getSector(b.sector_id)?.guide_en.trim();
+  if (sectorEn) lines.push(sectorEn);
   for (const r of dislikeRules(b).en) lines.push(r);
   const ex = job.extras ?? {};
   if (ex.price || ex.discount || ex.ribbon) {

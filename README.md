@@ -1,11 +1,20 @@
-# İçerik Üretim v16
+# İçerik Üretim v17
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v16` (önceki fazlar: `icerik-uretim-v1` … `v15`)
+Depo: `icerik-uretim-v17` (önceki fazlar: `icerik-uretim-v1` … `v16`)
 
 ---
+
+## v17'de neler değişti?
+
+- **Sektör şablonları:** Her işletmeye bir sektör seçilir. Hazır sektörler: Tekstil / Moda, Oyuncak, Gıda / Kafe / Restoran, Kozmetik / Kişisel bakım, Mobilya / Ev dekorasyonu, Elektronik / Teknoloji, Genel (diğer). Ayarlar → **Sektörler** bölümünden yeni sektör eklenebilir, mevcutlar düzenlenebilir. Hazır sektörler *Varsayılana döndür* ile ilk hâline alınabilir. Kendi eklediğin sektör silinirse işletmeleri "Genel"e geçer.
+- Her sektörde şunlar ayarlanır: yeni işletmede Manken / Kalıp bölümlerinin açık gelip gelmeyeceği, **ürün kategorileri** ve yapay zekâya giden iki talimat. Talimatlardan biri metin ve konsept için (Türkçe, plana gider), diğeri görsel için (İngilizce, görsel modeline aynen gider).
+- **Açılıp kapatılabilen bölümler:** İşletme sayfasında *İçerik Üret'te görünecek bölümler*: Manken ve Kalıp. Sektör değiştirince sektörün varsayılanları gelir, istersen ayrıca değiştirirsin. Manken kapalıysa İçerik Üret'te manken ve "Ürün ve kombin" kutusu görünmez. Kalıp kapalıysa kumaşlarda "Kalıp" seçeneği ve "Kalıba dönüştür" düğmesi çıkmaz.
+- **Ürün kategorisi:** Manken bölümü kapalı işletmelerde ürün görselinin ayrıntısında *Ürün tipi* yerine sektörün kategorileri seçilir (ör. Peluş oyuncak). Yapay zekâ ürünün ne olduğunu buradan anlar.
+- Mevcut işletmeler **Tekstil / Moda** sektörüne, Manken ve Kalıp açık olarak geçer; kullanımın değişmez. Yeni işletmeler varsayılan olarak "Genel (diğer)" ile açılır.
+- İşletme sayfasındaki eski "Sektör" alanının adı **Ne iş yapıyor?** oldu (serbest metin, eskisi gibi kullanılır).
 
 ## v16'da neler değişti?
 
@@ -251,7 +260,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v16/
+icerik-uretim-v17/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

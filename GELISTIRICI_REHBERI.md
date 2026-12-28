@@ -1,7 +1,7 @@
 # İçerik Üretim: Geliştirici / Yapay Zekâ Devir Rehberi
 
 > Bu dosya, projeyi devralacak bir geliştiricinin ya da yapay zekâ asistanının sistemi baştan sona anlayıp güvenle geliştirebilmesi için yazıldı.
-> Güncel sürüm: **v16** (depo adı `icerik-uretim-v16`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
+> Güncel sürüm: **v17** (depo adı `icerik-uretim-v17`). Arayüz ve kullanıcı metinleri **Türkçedir**. Yapay zekâya giden görsel istemleri **İngilizcedir**.
 
 ---
 
@@ -18,7 +18,7 @@ Bir dijital pazarlama uzmanının (tek kullanıcı) müşteri işletmeleri için
   - Her stil türünden en fazla bir referans görsel gönderilir.
   - Yazı, logo, rozet gibi öğeleri sistem basar, yapay zekâya çizdirilmez.
 - **Yayın:** GitHub, ardından Coolify (Docker) ile `icerik.girisimcell.com.tr` adresinde. API anahtarları **arayüzden** girilir (Coolify ortam değişkeni değil).
-- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v16`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v16 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
+- **Sürümleme kuralı:** her yeni faz için yeni bir depo açılır: `icerik-uretim-v1`, `v2` … `v17`. Küçük yamalar mevcut sürümün üzerine uygulanır. Sürüm numarası `Sidebar.tsx` (`v17 · kullanıcı`), `package.json`, `README.md` ve `KURULUM.md` içinde güncellenir.
 
 ---
 
@@ -90,7 +90,7 @@ Dockerfile, README.md (kullanıcı için sürüm notları), KURULUM.md (Coolify 
 
 ---
 
-## 4. Veri modeli (SQLite, `user_version = 17`)
+## 4. Veri modeli (SQLite, `user_version = 18`)
 
 | Tablo | Sütunlar (özet) | Not |
 |---|---|---|
@@ -191,6 +191,8 @@ createJob / createSeries
 - **Metin modu:** `system` (sistem basar, hatasız), `template` (v16, sistemin tasarladığı yazı paneli), `ai` (yapay zekâ görselin içine yazar) ya da `none`. Konum: `system` için `TEXT_POSITIONS` (üst, orta, alt); `template` için `PANEL_SIDES` (sol, sağ, üst, alt). Geçerli değer `cleanTextPlace(mode, v)` ile seçilir.
 - **Yazı paneli (v16, `template`):** `overlay.ts → composePanel` panel alanının ortalama rengini alıp kenardan fotoğrafa doğru solan bir zemin çizer; içine sırasıyla logo, başlık, vurgu çizgisi, alt başlık, `plan.items` maddeleri (marka rengi daire + tik), CTA butonu (metinde "whatsapp" geçerse yeşil) ve iletişim satırı gelir. Yazılar `renderSized` ile sabit piksel boyutunda basılır (`renderText` kutuya sığdırır); sığmazsa her şey birlikte küçültülür (`k`). Üst/alt panelde maddeler yan yana dizilir. Bu modda logo ve iletişim her zaman panelin içindedir (`/api/generate` `ai`'yi `overlay`'e çevirir). Plan mesajına `templateBlock` eklenir (`items` 2–4 madde, uydurma yasağı); görsel istemi ürünü karşı tarafa koyup panel alanını boş bırakmasını ister (`PANEL_EN`). QC metin denetimi yapmaz ("görselde yazı var mı?" sorulur). Rozetler panelden uzak köşelere yerleşir.
 - **Tam tasarım + sistem (v16):** `formats.design_mode` (`ai` = A, `system` = B) ve `formats.panel_side`. `design_mode = system` ise `/api/generate` metni `template`, konumu `panel_side` yapar; `formatBlock` "yalnızca fotoğraf ve arka planı yeniden yap" talimatı verir, format görseli "recreate only its photo part and background" satırıyla gider. Analiz şemasında `panel_side` alanı vardır.
+- **Sektörler (v17):** `sectors` tablosu (id, name, use_mannequin, use_patterns, categories JSON, guide_tr, guide_en, builtin, sort). Hazır kayıtlar `lib/sectorSeeds.ts → BUILTIN_SECTORS` içinde ve migration 18'de eklenir (`db.ts` bu dosyayı import eder; `lib/sectors.ts` db'ye erişir, döngüsel import olmasın diye ayrıdır). `businesses.sector_id` (eski kayıtlar `tekstil`), `businesses.use_mannequin`, `businesses.use_patterns`, `assets.category`. `businesses.sector` serbest metin olarak kalır ("Ne iş yapıyor?"). Uçlar: `GET/POST /api/sectors`, `PUT/DELETE /api/sectors/[id]` (`{reset:true}` hazır sektörü sıfırlar; silinen sektörün işletmeleri `genel`e geçer). `GET /api/businesses/[id]` ayrıca `sector_name` ve `categories` döner.
+- **Sektörün üretime etkisi:** `staticSystem` sonuna `SEKTÖR: <ad>` ve `guide_tr` eklenir; `imagePrompt` format kurallarından sonra `guide_en` satırını ekler. `use_mannequin = 0` işletmelerde ürün satırları `product_type` yerine `category` kullanır (plan: "ÜRÜN KATEGORİLERİ", görsel: `the product (category: "…")`). `/api/generate` kapalı bölümleri zorlar: manken kapalıysa `mannequin_id = null`, kalıp kapalıysa `fabric_pattern` kullanımları `auto` olur (`sectionStyling`). Arayüz: `AssetPicker` (`useMannequin/usePatterns/categories`), `MannequinSection` (`usePatterns`), `GenerateView` manken kutusunu `biz.use_mannequin` ile gösterir, `SectorsCard` Ayarlar'da.
 - **Buton yazısı (v16):** `components/CtaPicker.tsx` (hazır `CTA_PRESETS` + "Buton olmasın" + "Diğer"). `/api/generate` `cta` alır (`""` = yapay zekâ, `"-"` = buton yok, diğer = birebir) ve `text_rules.cta_fixed` / `cta_none` olarak saklar; `textRulesBlock` plana bildirir, `applyTextRules` (tekli ve seri planlarda) zorlar, `validatePlan` sabit CTA'da kelime sınırını atlar. İşletme varsayılanında `defaults.cta`.
 - **Başlık varyantları (v16):** `jobs.ts → createVariants(parentId)` tek metin çağrısı (`tag.kind = "variants"`) ile 2–3 set yazar ve her birini `retextJob(..., "variant")` ile basar (yeni `kind = 'variant'`, maliyet eşit bölünür). `GET /api/jobs/[id]` asıl içerik + varyantları `variants` alanında döner (varyant açıkken de). Uç: `POST /api/jobs/[id]/variants`.
 - **Arşiv filtreleri (v16):** `GET /api/jobs` parametreleri: `type` (`g:<grup>` ya da tür), `format_id`, `mannequin_id` (`none` = mankensiz), `rating` (`liked|disliked|none`), `status` (`done|awaiting|running|failed`), `period` (`7|30|month`), `kind` (`main|derived`).

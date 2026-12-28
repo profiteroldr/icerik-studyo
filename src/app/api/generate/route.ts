@@ -2,6 +2,18 @@ import { HttpError, json, route } from "@/lib/http";
 import { ASPECTS, cleanExtras, cleanStyling, COMPOSITIONS, CONTENT_TYPES, DEFAULT_ASPECT, isOneOf, PLACEMENT_MODES, TEXT_MODES, cleanTextPlace, cleanTextRules } from "@/lib/content";
 import { getAsset, getBusiness, getFormat, getJob, getMannequin } from "@/lib/repo";
 import { createJob, createSeries } from "@/lib/jobs";
+import { normalizeUse, type Styling } from "@/lib/content";
+
+/** Without the pattern section, "Kalıptan dikilmiş" falls back to automatic use. */
+function sectionStyling(st: Styling, assetIds: number[], usePatterns: boolean): Styling {
+  if (usePatterns) return st;
+  const wear = { ...(st.wear ?? {}) };
+  for (const id of assetIds) {
+    const a = getAsset(id);
+    if (a && normalizeUse(wear[String(id)] ?? a.wear_mode) === "fabric_pattern") wear[String(id)] = "auto";
+  }
+  return { ...st, wear, patterns: {} };
+}
 import { getGenSettings, getModelSettings, getProfileRow } from "@/lib/settings";
 
 export const POST = route(async (req) => {
@@ -85,8 +97,9 @@ export const POST = route(async (req) => {
     asset_ids: assetIds,
     plan: copiedPlan,
     extras: cleanExtras(b.extras),
-    mannequin_id: b.mannequin_id && getMannequin(Number(b.mannequin_id)) ? Number(b.mannequin_id) : null,
-    styling: cleanStyling(b.styling),
+    // v17: sections the business has turned off are ignored even if the request carries them
+    mannequin_id: business.use_mannequin && b.mannequin_id && getMannequin(Number(b.mannequin_id)) ? Number(b.mannequin_id) : null,
+    styling: sectionStyling(cleanStyling(b.styling), assetIds, !!business.use_patterns),
     type_ref: b.type_ref === "none" ? "none" : /^\d+$/.test(String(b.type_ref ?? "")) ? String(b.type_ref) : "auto",
     plan_source: planSource,
     ref_job_id: refJobId,

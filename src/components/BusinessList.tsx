@@ -24,7 +24,7 @@ export default function BusinessList() {
             <div className="blogo">{b.logo_file ? <img src={fileUrl(b.logo_file)} alt="" /> : b.name.slice(0, 1).toLocaleUpperCase("tr")}</div>
             <div style={{ minWidth: 0 }}>
               <div style={{ fontWeight: 650 }}>{b.name}</div>
-              <div className="muted small">{b.sector || "Sektör girilmemiş"} · {b.job_count ?? 0} içerik</div>
+              <div className="muted small">{[b.sector_name, b.sector].filter(Boolean).join(" · ") || "Sektör girilmemiş"} · {b.job_count ?? 0} içerik</div>
               {b.colors.length > 0 && (
                 <div className="row" style={{ gap: 4, marginTop: 4 }}>
                   {b.colors.map((c) => (
