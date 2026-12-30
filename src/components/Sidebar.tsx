@@ -11,6 +11,7 @@ const LINKS = [
   { href: "/kaliplar", label: "Kalıplar" },
 ];
 const BOTTOM_LINKS = [
+  { href: "/ek-ozellikler", label: "Ek özellikler" },
   { href: "/veriler", label: "Veriler" },
   { href: "/ayarlar", label: "Ayarlar" },
 ];
@@ -26,7 +27,7 @@ export default function Sidebar({ username }: { username: string }) {
     <aside className="sidebar">
       <div className="brand">
         İçerik Üretim
-        <small>v17 · {username}</small>
+        <small>v18 · {username}</small>
       </div>
       <nav className="nav">
         {LINKS.map((l) => (

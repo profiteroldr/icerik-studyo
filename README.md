@@ -1,11 +1,21 @@
-# İçerik Üretim v17
+# İçerik Üretim v18
 
 Instagram ve Facebook için yapay zekâ ile görsel içerik + açıklama metni (5 hashtag dahil) üreten, tek kullanıcılı web uygulaması.
 
 Yayın adresi: `https://icerik.girisimcell.com.tr`
-Depo: `icerik-uretim-v17` (önceki fazlar: `icerik-uretim-v1` … `v16`)
+Depo: `icerik-uretim-v18` (önceki fazlar: `icerik-uretim-v1` … `v17`)
 
 ---
+
+## v18'de neler değişti?
+
+- **Ek özellikler menüsü:** Sol menüde *Veriler*'in üstünde. Yapay zekâ kullanmayan, ücretsiz araçlar burada toplanır.
+- **3'lü Grid:** Geniş tasarımı (3240 × 1440 px, 9:4) üç ayrı gönderiye (her biri 1080 × 1440 px, 3:4) böler. Yükleyince bölme çizgileriyle önizleme görünür.
+  - *Kırp ve doldur*: oran 9:4 değilse kenarlardan kırpılır. Kırpma odağı: Orta, Sol / Üst, Sağ / Alt ya da Otomatik (en canlı bölge).
+  - *Tamamını sığdır*: hiçbir yer kırpılmaz, boşluklar bulanık, beyaz ya da siyah doldurulur.
+  - Görsel 3240 × 1440 px'ten küçükse büyütüldüğü için uyarı verilir.
+  - Her parça tek tek ya da hepsi ZIP olarak indirilir (1-sol, 2-orta, 3-sag, tam tasarım ve paylaşım sırası notu). Profilde 1-2-3 sırasıyla görünmesi için önce 3, sonra 2, en son 1 paylaşılır.
+  - Önceki gridler listelenir, yeniden açılabilir, indirilebilir ya da silinebilir. Gridler yedeğe dahildir.
 
 ## v17'de neler değişti?
 
@@ -260,7 +270,7 @@ Revize işleminde önceki ham görsel referans olarak gönderilir ve yalnızca i
 ### Klasör yapısı
 
 ```
-icerik-uretim-v17/
+icerik-uretim-v18/
 ├─ Dockerfile
 ├─ fonts/                     # Türkçe uyumlu yazı tipleri (OFL lisanslı)
 ├─ KURULUM.md                 # Coolify adım adım kurulum rehberi

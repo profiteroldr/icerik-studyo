@@ -45,10 +45,16 @@ export function restoreBackup(buf: Buffer) {
   for (const e of entries) {
     if (e.isDirectory) continue;
     const name = e.entryName.replace(/\\/g, "/");
-    const allowed = name === "app.db" || name === "secret.key" || /^(uploads|outputs)\/[^/]+$/.test(name);
-    if (!allowed) continue;
+    // v18: outputs/grids/<id>/… is nested one level deeper
+    const allowed =
+      name === "app.db" ||
+      name === "secret.key" ||
+      /^(uploads|outputs)\/[^/]+$/.test(name) ||
+      /^outputs\/grids\/[\w-]+\/[\w.-]+$/.test(name);
+    if (!allowed || name.includes("..")) continue;
     const target = path.resolve(DATA_DIR, name);
     if (!target.startsWith(root)) continue;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, e.getData());
   }
   resetKeyCache();
