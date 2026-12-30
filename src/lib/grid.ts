@@ -6,10 +6,10 @@ import sharp from "sharp";
 import { OUTPUT_DIR } from "./paths";
 
 /**
- * 3'lü grid (v18, no AI): one wide design 3240×1440 (9:4) → three 1080×1440 (3:4) posts.
+ * 3'lü grid (v18, no AI): one wide design 3240×1350 (12:5) → three 1080×1350 (4:5) posts.
  * Files live in outputs/grids/<id>/ : full.jpg, 1.jpg, 2.jpg, 3.jpg, meta.json
  */
-export const GRID = { w: 3240, h: 1440, tileW: 1080, tileH: 1440, count: 3 } as const;
+export const GRID = { w: 3240, h: 1350, tileW: 1080, tileH: 1350, count: 3 } as const;
 export const GRID_DIR = path.join(OUTPUT_DIR, "grids");
 const ID_RE = /^\d{8}-\d{6}-[a-f0-9]{6}$/;
 
@@ -26,6 +26,7 @@ export type GridMeta = {
   focus: GridFocus;
   bg: GridBg;
   warning: string;
+  tile_h?: number;
 };
 
 export function cleanGridOptions(o: Record<string, unknown>) {
@@ -79,11 +80,11 @@ export async function makeGrid(input: Buffer, name: string, opts: ReturnType<typ
   }
   const warning =
     sw < GRID.w || sh < GRID.h
-      ? `Yüklenen görsel ${sw}×${sh} px; 3240×1440 px'ten küçük olduğu için büyütüldü, netlik düşebilir.`
+      ? `Yüklenen görsel ${sw}×${sh} px; 3240×1350 px'ten küçük olduğu için büyütüldü, netlik düşebilir.`
       : Math.abs(sw / sh - GRID.w / GRID.h) > 0.05 && opts.fit === "cover"
-        ? `Görsel oranı 9:4 değil (${sw}×${sh}); kenarlardan kırpıldı.`
+        ? `Görsel oranı 12:5 değil (${sw}×${sh}); kenarlardan kırpıldı.`
         : "";
-  const meta: GridMeta = { id, name: name.slice(0, 120), created_at: d.toISOString(), src_w: sw, src_h: sh, ...opts, warning };
+  const meta: GridMeta = { id, name: name.slice(0, 120), created_at: d.toISOString(), src_w: sw, src_h: sh, ...opts, warning, tile_h: GRID.tileH };
   fs.writeFileSync(path.join(dir, "meta.json"), JSON.stringify(meta));
   return meta;
 }
@@ -96,9 +97,10 @@ export function listGrids(limit = 30): GridMeta[] {
     .sort()
     .reverse()
     .slice(0, limit)
-    .map((id) => {
+    .map((id): GridMeta | null => {
       try {
-        return JSON.parse(fs.readFileSync(path.join(GRID_DIR, id, "meta.json"), "utf8")) as GridMeta;
+        const m = JSON.parse(fs.readFileSync(path.join(GRID_DIR, id, "meta.json"), "utf8")) as GridMeta;
+        return { ...m, tile_h: m.tile_h ?? 1440 }; // grids made before the 4:5 change were 3:4
       } catch {
         return null;
       }
@@ -119,7 +121,7 @@ export function gridZip(id: string): Buffer | null {
   zip.addLocalFile(path.join(dir, "1.jpg"), "", "1-sol.jpg");
   zip.addLocalFile(path.join(dir, "2.jpg"), "", "2-orta.jpg");
   zip.addLocalFile(path.join(dir, "3.jpg"), "", "3-sag.jpg");
-  zip.addLocalFile(path.join(dir, "full.jpg"), "", "tam-tasarim-3240x1440.jpg");
+  zip.addLocalFile(path.join(dir, "full.jpg"), "", "tam-tasarim-3240x1350.jpg");
   zip.addFile(
     "PAYLASIM-SIRASI.txt",
     Buffer.from(

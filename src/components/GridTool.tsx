@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api, fileUrl } from "./api";
 import { ask, notify } from "./Dialogs";
 
-type Grid = { id: string; name: string; created_at: string; src_w: number; src_h: number; fit: string; focus: string; bg: string; warning: string };
+type Grid = { tile_h?: number; id: string; name: string; created_at: string; src_w: number; src_h: number; fit: string; focus: string; bg: string; warning: string };
 
 const FOCUS = [
   { id: "centre", label: "Orta" },
@@ -13,7 +13,7 @@ const FOCUS = [
 ];
 const tile = (g: Grid, n: number | "full") => `outputs/grids/${g.id}/${n}.jpg`;
 
-/** Ek özellikler → 3'lü grid: one 3240×1440 design split into three 1080×1440 posts. No AI, free. */
+/** Ek özellikler → 3'lü grid: one 3240×1350 design split into three 1080×1350 posts. No AI, free. */
 export default function GridTool() {
   const [file, setFile] = useState<File | null>(null);
   const [fit, setFit] = useState("cover");
@@ -30,7 +30,7 @@ export default function GridTool() {
     load();
   }, []);
 
-  const wider = dims ? dims.w / dims.h > 9 / 4 : true;
+  const wider = dims ? dims.w / dims.h > 12 / 5 : true;
   const objPos = focus === "start" ? (wider ? "left center" : "center top") : focus === "end" ? (wider ? "right center" : "center bottom") : "center";
 
   async function make() {
@@ -71,7 +71,7 @@ export default function GridTool() {
         <div>
           <h2 style={{ margin: 0 }}>3'lü Grid</h2>
           <div className="muted small" style={{ marginTop: 4 }}>
-            Geniş tasarımı (3240 × 1440 px, 9:4) üç ayrı gönderiye (her biri 1080 × 1440 px, 3:4) böler. Yapay zekâ kullanılmaz, ücretsizdir.
+            Geniş tasarımı (3240 × 1350 px, 12:5) üç ayrı gönderiye (her biri 1080 × 1350 px, 4:5) böler. Yapay zekâ kullanılmaz, ücretsizdir.
           </div>
         </div>
         <label className="gridupload">
@@ -105,15 +105,15 @@ export default function GridTool() {
           ) : (
             <div className="gridempty">
               <strong>+ Geniş görsel yükle</strong>
-              <span className="muted small">Önerilen: 3240 × 1440 px (JPG / PNG / WEBP)</span>
+              <span className="muted small">Önerilen: 3240 × 1350 px (JPG / PNG / WEBP)</span>
             </div>
           )}
         </label>
         {file && dims && (
-          <div className={`small ${dims.w < 3240 || dims.h < 1440 ? "msg err" : "muted"}`} style={{ margin: 0 }}>
+          <div className={`small ${dims.w < 3240 || dims.h < 1350 ? "msg err" : "muted"}`} style={{ margin: 0 }}>
             {file.name} · {dims.w} × {dims.h} px
-            {dims.w < 3240 || dims.h < 1440 ? " – 3240 × 1440 px'ten küçük; büyütülecek, netlik düşebilir." : ""}
-            {Math.abs(dims.w / dims.h - 9 / 4) > 0.05 ? ` · Oran 9:4 değil; ${fit === "cover" ? "kenarlardan kırpılacak" : "boşluklar doldurulacak"}.` : " · Oran doğru (9:4)."}
+            {dims.w < 3240 || dims.h < 1350 ? " – 3240 × 1350 px'ten küçük; büyütülecek, netlik düşebilir." : ""}
+            {Math.abs(dims.w / dims.h - 12 / 5) > 0.05 ? ` · Oran 12:5 değil; ${fit === "cover" ? "kenarlardan kırpılacak" : "boşluklar doldurulacak"}.` : " · Oran doğru (12:5)."}
           </div>
         )}
         <div className="grid2">
@@ -184,7 +184,7 @@ function GridResult({ g }: { g: Grid }) {
       <div className="row between">
         <h3 style={{ margin: 0 }}>Sonuç</h3>
         <span className="row" style={{ gap: 6 }}>
-          <a className="btn small" href={fileUrl(tile(g, "full"), "tam-tasarim-3240x1440.jpg")}>Tam tasarımı indir</a>
+          <a className="btn small" href={fileUrl(tile(g, "full"), "tam-tasarim-3240x1350.jpg")}>Tam tasarımı indir</a>
           <a className="btn primary small" href={`/api/tools/grid/${g.id}`}>Hepsini indir (ZIP)</a>
         </span>
       </div>
@@ -195,7 +195,7 @@ function GridResult({ g }: { g: Grid }) {
             <img src={fileUrl(tile(g, n))} alt={`Gönderi ${n}`} />
             <div className="row between small">
               <span>
-                <strong>{n}</strong> · 1080 × 1440 · {n === 3 ? "1. paylaş" : n === 2 ? "2. paylaş" : "3. paylaş"}
+                <strong>{n}</strong> · {g.tile_h === 1440 ? "1080 × 1440" : "1080 × 1350"} · {n === 3 ? "1. paylaş" : n === 2 ? "2. paylaş" : "3. paylaş"}
               </span>
               <a className="btn small" href={fileUrl(tile(g, n), `${names[n - 1]}.jpg`)}>İndir</a>
             </div>
